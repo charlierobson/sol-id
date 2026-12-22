@@ -1,27 +1,52 @@
 'use strict';
 
 /* ---------- time signature grids ---------- */
-// 4 counts per bar in both. 4/4: 4 slots per count (16ths). 6/8: 3 slots per count (12 per bar).
+// 4 counts per bar in both. "resolution" is the number of slots in a bar, so slots per count = resolution / 4.
+// 4/4 normally has 16 (4 per count: 16ths); 32 gives 32nds, 48 gives triplets as well as 16ths.
+// 6/8 normally has 12 (3 per count); 24 and 48 are finer.
 const GRIDS = {
-  '4/4': { perCount: 4, names: ['', 'e', 'and', 'a'] },
-  '6/8': { perCount: 3, names: ['', 'and', 'a'] },
+  '4/4': { basePer: 4, names: ['', 'e', 'and', 'a'], resolutions: [16, 32, 48] },
+  '6/8': { basePer: 3, names: ['', 'and', 'a'], resolutions: [12, 24, 48] },
+};
+const RES_NAMES = {
+  '4/4': { 16: 'Normal (16 per bar)', 32: 'Fine, 32nds (32 per bar)', 48: 'Triplets (48 per bar)' },
+  '6/8': { 12: 'Normal (12 per bar)', 24: 'Fine (24 per bar)', 48: 'Extra fine (48 per bar)' },
 };
 const COUNTS = 4;
-// Swing is -10..10. Each whole step moves a hit by this % of one slot (so 10 = a quarter of a slot).
+// Swing is -10..10. Each whole step moves a hit by this % of a standard slot (4/4: a 16th note; 6/8: a third of a count),
+// whatever the resolution, so the same number sounds the same at every resolution.
 // Chosen from a measured samba recording, where the 4th 16th sits about 22% of a slot early.
 const SWING_PERCENT_PER_STEP = 2.5;
 const HITS = ['ghost', 'normal', 'accent'];
 const NO_CLICK = 'none'; // the "None" choice in the Bim bom list: no sound, no samples to load
-const slotsPerBar = ts => GRIDS[ts].perCount * COUNTS;
+const baseRes = ts => GRIDS[ts].basePer * COUNTS;
+// the label to show over slot `sub` (0-based) inside a count, or '' for an unlabelled slot
+function slotLabel(ts, res, sub) {
+  const per = res / COUNTS, g = GRIDS[ts], f = per / g.basePer;
+  if (Number.isInteger(f) && sub % f === 0) return g.names[sub / f];
+  if (ts === '4/4' && per === 12) { if (sub === 4) return 'trip'; if (sub === 8) return 'let'; }
+  return '';
+}
+const isTripLabel = s => s === 'trip' || s === 'let';
 
 /* ---------- pattern parsing / validation ---------- */
-function parsePosition(at, ts, bars) {
-  const g = GRIDS[ts];
+// Current format: "bar.slot", both counted from 1; the slot counts across the whole bar.
+function parsePosition(at, bars, res) {
+  const m = /^(\d+)\.(\d+)$/.exec(String(at).trim());
+  if (!m) throw new Error('a position looks like "2.7" (bar 2, slot 7)');
+  const bar = parseInt(m[1], 10), slot = parseInt(m[2], 10);
+  if (bar < 1 || bar > bars) throw new Error(`bar ${bar} is outside 1-${bars}`);
+  if (slot < 1 || slot > res) throw new Error(`the slot should be between 1 and ${res}`);
+  return (bar - 1) * res + slot - 1; // global step index
+}
+// Older files have no "resolution" and name positions like "2.3and". They still load.
+function parseLegacyPosition(at, ts, bars) {
+  const g = { perCount: GRIDS[ts].basePer, names: GRIDS[ts].names };
   const m = /^(\d+)\.(#?)([0-9a-z]+)$/i.exec(String(at).trim());
   if (!m) throw new Error('a position looks like "2.3and" (bar 2, the "and" of count 3) or "2.#7"');
   const bar = parseInt(m[1], 10);
   if (bar < 1 || bar > bars) throw new Error(`bar ${bar} is outside 1-${bars}`);
-  const spb = slotsPerBar(ts);
+  const spb = baseRes(ts);
   let slot;
   if (m[2] === '#') {
     if (!/^\d+$/.test(m[3])) throw new Error('there should be a number after the #');
@@ -47,6 +72,10 @@ function validatePattern(d) {
   if (!Number.isInteger(bars) || bars < 1 || bars > 32) errors.push('"bars" should be a whole number from 1 to 32.');
   if (d.instrument != null && typeof d.instrument !== 'string') errors.push('"instrument" should be a name in quotes, such as "Caixa".');
   if (!Array.isArray(d.notes)) errors.push('"notes" should be a list of hits.');
+  const legacy = d.resolution == null;
+  const res = legacy || !GRIDS[ts] ? (GRIDS[ts] ? baseRes(ts) : 16) : d.resolution;
+  if (!legacy && GRIDS[ts] && !GRIDS[ts].resolutions.includes(res))
+    errors.push(`"resolution" should be ${GRIDS[ts].resolutions.join(', ')} for ${ts}.`);
   if (errors.length) return { errors };
 
   const notes = new Map();
@@ -54,7 +83,7 @@ function validatePattern(d) {
     const label = `Note ${i + 1}${n && n.at != null ? ` (${n.at})` : ''}`;
     if (!n || typeof n !== 'object') return errors.push(`${label}: should look like { "at": "1.1", "hit": "normal" }.`);
     let step;
-    try { step = parsePosition(n.at, ts, bars); } catch (e) { return errors.push(`${label}: ${e.message}.`); }
+    try { step = legacy ? parseLegacyPosition(n.at, ts, bars) : parsePosition(n.at, bars, res); } catch (e) { return errors.push(`${label}: ${e.message}.`); }
     const hit = n.hit == null ? 'normal' : n.hit;
     if (!HITS.includes(hit)) return errors.push(`${label}: "hit" should be "ghost", "normal" or "accent".`);
     const swing = n.swing == null ? 0 : n.swing;
@@ -64,7 +93,7 @@ function validatePattern(d) {
     notes.set(step, { hit, swing });
   });
   if (errors.length) return { errors };
-  return { pattern: { title: d.title || '', bars, timesig: ts, instrument: d.instrument || '', notes } };
+  return { pattern: { title: d.title || '', bars, timesig: ts, res, instrument: d.instrument || '', notes } };
 }
 
 /* ---------- state ---------- */
@@ -77,7 +106,7 @@ const el = {
   editBtn: $('editBtn'), newBtn: $('newBtn'), tools: $('tools'), nameIn: $('nameIn'), saveMine: $('saveMine'), delMine: $('delMine'), saveMsg: $('saveMsg'),
   editbar: $('editbar'), ebDone: $('ebDone'), undoBtn: $('undoBtn'), redoBtn: $('redoBtn'), selInfo: $('selInfo'), hitSeg: $('hitSeg'),
   swRange: $('swRange'), swMinus: $('swMinus'), swPlus: $('swPlus'), swZero: $('swZero'), swOut: $('swOut'),
-  newDlg: $('newDlg'), newName: $('newName'), newCreate: $('newCreate'),
+  newDlg: $('newDlg'), newName: $('newName'), newCreate: $('newCreate'), newRes: $('newRes'), resSel: $('resSel'),
   view: $('view'), viewBtn: $('viewBtn'), viewText: $('viewText'), viewName: $('viewName'),
   copyBtn: $('copyBtn'), dlBtn: $('dlBtn'), viewMsg: $('viewMsg'),
 };
@@ -86,7 +115,8 @@ let pattern = null;
 let currentData = null; // the pattern as parsed from JSON, kept as-is for viewing / downloading
 let currentName = 'pattern.json';
 let cellsByStep = [];
-let editing = false, selStep = -1, dirty = false, stacked = false;
+let editing = false, selStep = -1, dirty = false;
+let layout = { mode: 'strip', rows: 1 }; // how the bars are drawn right now
 let source = { kind: 'example', id: '' }; // example | mine | file | new
 let loadedTitle = '';
 let exampleList = [];
@@ -194,12 +224,13 @@ function stopPlayback() {
 }
 
 function schedule() {
-  const spb = slotsPerBar(pattern.timesig);
-  const perCount = GRIDS[pattern.timesig].perCount;
+  const spb = pattern.res, perCount = spb / COUNTS;
+  const basePer = GRIDS[pattern.timesig].basePer;
   const total = pattern.bars * spb;
   const met = buffers['metronome:' + el.clickSel.value];
   while (tp.nextTime < ctx.currentTime + LOOKAHEAD) {
     const slotDur = 60 / el.bpm.value / perCount;
+    const baseSlotDur = 60 / el.bpm.value / basePer; // swing is measured against a standard slot
     const t = tp.nextTime, step = tp.step;
     const inBar = step % spb;
     if (met && inBar % perCount === 0) { // met is empty when the bim bom is set to None
@@ -207,7 +238,7 @@ function schedule() {
       playBuffer(met[countIdx % 2 === 0 ? 'bim' : 'bom'], t, metGain);
     }
     const n = pattern.notes.get(step);
-    if (n) playBuffer(pickVariant(el.instrSel.value, n.hit), t + (n.swing * SWING_PERCENT_PER_STEP / 100) * slotDur, drumGain);
+    if (n) playBuffer(pickVariant(el.instrSel.value, n.hit), t + (n.swing * SWING_PERCENT_PER_STEP / 100) * baseSlotDur, drumGain);
     tp.queue.push({ t, step });
     tp.nextTime += slotDur;
     tp.step = (step + 1) % total; // always loops
@@ -245,7 +276,8 @@ function div(cls, text) {
 function makeMarker(n) {
   const m = div('marker ' + n.hit);
   m.title = n.hit + (n.swing ? `, swing ${n.swing}` : '');
-  if (n.swing) { m.style.position = 'relative'; m.style.left = `${n.swing * SWING_PERCENT_PER_STEP}%`; } // % of the slot width
+  // % of this slot's width (a finer grid has narrower slots, so the same swing is a bigger share of one)
+  if (n.swing) { m.style.position = 'relative'; m.style.left = `${n.swing * SWING_PERCENT_PER_STEP * (pattern.res / COUNTS / GRIDS[pattern.timesig].basePer)}%`; }
   return m;
 }
 // arrow points the way the hit is nudged (left = early, right = late), number = how much
@@ -256,10 +288,11 @@ function swingNodes(n) {
   return { nodes: early ? [arrow, num] : [num, arrow], title: `${early ? 'early' : 'late'} by ${amt}` };
 }
 function slotName(step) {
-  const g = GRIDS[pattern.timesig], spb = slotsPerBar(pattern.timesig);
+  const spb = pattern.res, per = spb / COUNTS;
   const bar = Math.floor(step / spb) + 1, slot = step % spb;
-  const count = Math.floor(slot / g.perCount) + 1, name = g.names[slot % g.perCount];
-  return `bar ${bar}, count ${count}${name ? ' "' + name + '"' : ''}`;
+  const count = Math.floor(slot / per) + 1, sub = slot % per;
+  const name = slotLabel(pattern.timesig, spb, sub);
+  return `bar ${bar}, count ${count}` + (name ? ` "${name}"` : sub ? `, position ${sub + 1} of ${per}` : '');
 }
 function makeEditable(hitEl, step) {
   hitEl.dataset.step = step;
@@ -269,14 +302,22 @@ function makeEditable(hitEl, step) {
   hitEl.setAttribute('aria-label', `${slotName(step)}: ${n ? n.hit : 'empty'}`);
 }
 
-/* ---- layout choice: stacked count rows only when editing and slots would be too narrow to tap ---- */
-const MIN_TAP_SLOT_PX = 40;
-function wantStacked() {
-  if (!editing || !pattern) return false;
-  const w = el.grid.clientWidth; if (!w) return false;
-  const gutter = w <= 520 ? 37 : 42; // matches the 2.3rem / 2.6rem label column
-  return (w - 18 - gutter) / slotsPerBar(pattern.timesig) < MIN_TAP_SLOT_PX;
+/* ---- layout choice ----
+   Strip: one long row per bar. Stacked: each count on its own row, or split over several rows when the slots are still too narrow.
+   While editing a slot must be at least MIN_TAP_SLOT_PX wide to tap; when only viewing, a much smaller slot is fine. */
+const MIN_TAP_SLOT_PX = 40, MIN_VIEW_SLOT_PX = 14;
+function chooseLayout() {
+  if (!pattern) return { mode: 'strip', rows: 1 };
+  const w = el.grid.clientWidth; if (!w) return { mode: 'strip', rows: 1 };
+  const res = pattern.res, per = res / COUNTS;
+  const usable = w - 18 - (w <= 520 ? 37 : 42); // grid width minus padding and the label column (2.3rem / 2.6rem)
+  const min = editing ? MIN_TAP_SLOT_PX : MIN_VIEW_SLOT_PX;
+  if (usable / res >= min) return { mode: 'strip', rows: 1 };
+  let rows = per; // worst case: one slot per row
+  for (let r = 1; r <= per; r++) if (per % r === 0 && usable / (per / r) >= min) { rows = r; break; }
+  return { mode: 'stacked', rows };
 }
+const layoutKey = l => l.mode + l.rows;
 
 function render() {
   // Rebuilding the grid empties it for a moment, which would shrink the page and throw the scroll position to the top.
@@ -286,11 +327,11 @@ function render() {
   el.grid.textContent = '';
   cellsByStep = [];
   if (!pattern) { el.grid.style.minHeight = ''; return; }
-  stacked = wantStacked();
+  layout = chooseLayout();
   document.querySelectorAll('.clk-leg').forEach(li => { li.hidden = !el.showClick.checked; });
   const hasSwing = [...pattern.notes.values()].some(n => n.swing);
   $('swingLegend').hidden = !hasSwing;
-  if (stacked) renderStacked(); else renderStrip(hasSwing || editing);
+  if (layout.mode === 'stacked') renderStacked(layout.rows); else renderStrip(hasSwing || editing);
   el.grid.style.minHeight = '';
   if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' });
   if (tp.playing && tp.current >= 0 && cellsByStep[tp.current]) cellsByStep[tp.current].forEach(c => c.classList.add('on'));
@@ -298,8 +339,8 @@ function render() {
 
 // One long strip per bar: labels / click / drums / swing
 function renderStrip(showSwing) {
-  const g = GRIDS[pattern.timesig];
-  const spb = slotsPerBar(pattern.timesig);
+  const ts = pattern.timesig, spb = pattern.res, per = spb / COUNTS;
+  const roomy = (el.grid.clientWidth - 60) / spb >= 26; // narrow slots cannot fit the triplet labels beside the 16th ones
   const instLabel = (sampleIndex.instruments[el.instrSel.value] || {}).label || 'Drum';
   for (let b = 0; b < pattern.bars; b++) {
     const bar = div('bar');
@@ -309,9 +350,11 @@ function renderStrip(showSwing) {
     const rows = { lbl: [div('gut', '')], click: [div('gut wrap', 'Bim bom')], hit: [div('gut', instLabel)], sw: [div('gut', 'Swing')] };
     for (let s = 0; s < spb; s++) {
       const step = b * spb + s;
-      const sub = s % g.perCount, count = Math.floor(s / g.perCount);
+      const sub = s % per, count = Math.floor(s / per);
       const beat = sub === 0 ? ' beat' : '';
-      const lbl = div('cell lbl' + beat, sub === 0 ? String(count + 1) : g.names[sub]);
+      let text = sub === 0 ? String(count + 1) : slotLabel(ts, spb, sub);
+      if (isTripLabel(text) && !roomy) text = '';
+      const lbl = div('cell lbl' + beat + (isTripLabel(text) ? ' trip' : ''), text);
       const clk = div('cell' + beat);
       if (sub === 0) {
         const mk = div('mk ' + (count % 2 === 0 ? 'bim' : 'bom'));
@@ -332,34 +375,39 @@ function renderStrip(showSwing) {
 }
 
 // Narrow screens while editing: each count on its own row, so every slot is a big tap target
-function renderStacked() {
-  const g = GRIDS[pattern.timesig];
-  const spb = slotsPerBar(pattern.timesig), per = g.perCount;
+function renderStacked(rowsPerCount) {
+  const ts = pattern.timesig, spb = pattern.res, per = spb / COUNTS, subPer = per / rowsPerCount;
   for (let b = 0; b < pattern.bars; b++) {
-    const bar = div('bar stacked');
+    const bar = div('bar stacked' + (rowsPerCount > 1 ? ' fine' : ''));
     const h = document.createElement('h3'); h.textContent = `Bar ${b + 1}`; bar.appendChild(h);
     for (let c = 0; c < COUNTS; c++) {
-      const row = div('count-row'); row.style.setProperty('--per', per);
-      const cg = div('cgut');
-      const mk = div('mk ' + (c % 2 === 0 ? 'bim' : 'bom')); mk.title = c % 2 === 0 ? 'bim' : 'bom';
-      cg.append(div('cnum', String(c + 1)));
-      if (el.showClick.checked) cg.append(mk);
-      row.appendChild(cg);
-      for (let sub = 0; sub < per; sub++) {
-        const step = b * spb + c * per + sub;
-        const n = pattern.notes.get(step);
-        const cell = div('scell' + (sub === 0 ? ' beat' : ''));
-        const lbl = div('slbl', sub === 0 ? String(c + 1) : g.names[sub]);
-        const hit = div('hit' + (n ? '' : ' empty') + (step === selStep ? ' sel' : ''));
-        makeEditable(hit, step);
-        if (n) hit.appendChild(makeMarker(n));
-        const sw = div('ssw');
-        if (n && n.swing) { const s2 = swingNodes(n); sw.append(...s2.nodes); sw.title = s2.title; }
-        cell.append(lbl, hit, sw);
-        row.appendChild(cell);
-        cellsByStep[step] = [cell];
+      for (let rr = 0; rr < rowsPerCount; rr++) {
+        const row = div('count-row' + (rr ? ' cont' : '')); row.style.setProperty('--per', subPer);
+        const cg = div('cgut');
+        if (rr === 0) {
+          const mk = div('mk ' + (c % 2 === 0 ? 'bim' : 'bom')); mk.title = c % 2 === 0 ? 'bim' : 'bom';
+          cg.append(div('cnum', String(c + 1)));
+          if (el.showClick.checked) cg.append(mk);
+        }
+        row.appendChild(cg);
+        for (let k = 0; k < subPer; k++) {
+          const sub = rr * subPer + k;
+          const step = b * spb + c * per + sub;
+          const n = pattern.notes.get(step);
+          const cell = div('scell' + (sub === 0 ? ' beat' : ''));
+          const text = sub === 0 ? String(c + 1) : slotLabel(ts, spb, sub);
+          const lbl = div('slbl' + (isTripLabel(text) ? ' trip' : ''), text);
+          const hit = div('hit' + (n ? '' : ' empty') + (step === selStep ? ' sel' : ''));
+          makeEditable(hit, step);
+          if (n) hit.appendChild(makeMarker(n));
+          const sw = div('ssw');
+          if (n && n.swing) { const s2 = swingNodes(n); sw.append(...s2.nodes); sw.title = s2.title; }
+          cell.append(lbl, hit, sw);
+          row.appendChild(cell);
+          cellsByStep[step] = [cell];
+        }
+        bar.appendChild(row);
       }
-      bar.appendChild(row);
     }
     el.grid.appendChild(bar);
   }
@@ -390,7 +438,7 @@ function loadPatternData(data, name, src) {
   showErrors([]);
   if (tp.playing) stopPlayback();
   pattern = res.pattern;
-  currentData = data;
+  currentData = toData(pattern);
   currentName = name || 'pattern.json';
   source = src || { kind: 'file' };
   loadedTitle = pattern.title;
@@ -440,22 +488,32 @@ async function copyPattern() {
 }
 
 /* ---------- editing ---------- */
-function stepToAt(step) {
-  const g = GRIDS[pattern.timesig], spb = slotsPerBar(pattern.timesig);
-  const bar = Math.floor(step / spb) + 1, slot = step % spb;
-  return `${bar}.${Math.floor(slot / g.perCount) + 1}${g.names[slot % g.perCount]}`;
+function stepToAt(step, res) {
+  return `${Math.floor(step / res) + 1}.${(step % res) + 1}`;
 }
-// rebuild the saved/downloadable pattern from what is on screen
-function syncData() {
-  const notes = [...pattern.notes.entries()].sort((a, b) => a[0] - b[0]).map(([step, n]) => {
-    const o = { at: stepToAt(step), hit: n.hit };
+// The pattern as it is saved and downloaded: always the current format, whatever format it was loaded from.
+function toData(p) {
+  const notes = [...p.notes.entries()].sort((x, y) => x[0] - y[0]).map(([step, n]) => {
+    const o = { at: stepToAt(step, p.res), hit: n.hit };
     if (n.swing) o.swing = +n.swing.toFixed(1);
     return o;
   });
-  currentData = { ...currentData, title: pattern.title, notes };
+  const d = {};
+  if (p.title) d.title = p.title;
+  d.timesig = p.timesig; d.bars = p.bars; d.resolution = p.res;
+  if (p.instrument) d.instrument = p.instrument;
+  d.notes = notes;
+  return d;
 }
+// rebuild the saved/downloadable pattern from what is on screen
+function syncData() { currentData = toData(pattern); }
 
-const snap = () => JSON.stringify([...pattern.notes.entries()]);
+const snap = () => JSON.stringify({ res: pattern.res, notes: [...pattern.notes.entries()] });
+function restoreSnap(s) {
+  const o = JSON.parse(s);
+  if (o.res !== pattern.res) selStep = -1;
+  pattern.res = o.res; pattern.notes = new Map(o.notes);
+}
 let lastUndoKey = '', lastUndoTime = 0;
 function pushUndo(key) {
   const now = Date.now();
@@ -465,8 +523,8 @@ function pushUndo(key) {
   redoStack.length = 0;
 }
 function afterEdit() { syncData(); dirty = true; render(); updateEditUi(); }
-function undo() { if (!undoStack.length) return; redoStack.push(snap()); pattern.notes = new Map(JSON.parse(undoStack.pop())); lastUndoKey = ''; afterEdit(); }
-function redo() { if (!redoStack.length) return; undoStack.push(snap()); pattern.notes = new Map(JSON.parse(redoStack.pop())); lastUndoKey = ''; afterEdit(); }
+function undo() { if (!undoStack.length) return; redoStack.push(snap()); restoreSnap(undoStack.pop()); lastUndoKey = ''; afterEdit(); }
+function redo() { if (!redoStack.length) return; undoStack.push(snap()); restoreSnap(redoStack.pop()); lastUndoKey = ''; afterEdit(); }
 
 function setHit(step, hit) { // hit '' = rest
   pushUndo();
@@ -479,6 +537,28 @@ function setSwing(step, v) {
   v = Math.max(-10, Math.min(10, v));
   pushUndo('swing' + step);
   n.swing = v; afterEdit();
+}
+
+// Change how finely the bar is divided. Hits keep their place in time; if any would land between two slots, refuse.
+function setResolution(newRes) {
+  const old = pattern.res; if (newRes === old) return;
+  const moved = new Map(); let blocked = 0;
+  for (const [step, n] of pattern.notes) {
+    const bar = Math.floor(step / old), pos = ((step % old) * newRes) / old;
+    if (Number.isInteger(pos)) moved.set(bar * newRes + pos, n); else blocked++;
+  }
+  if (blocked) {
+    flashSave(`That detail would not fit ${blocked} of your hits. Move or remove them first.`, 6000);
+    updateEditUi(); return;
+  }
+  pushUndo();
+  pattern.res = newRes; pattern.notes = moved; selStep = -1;
+  afterEdit();
+}
+function fillResOptions(sel, ts, value) {
+  sel.textContent = '';
+  GRIDS[ts].resolutions.forEach(r => sel.add(new Option(RES_NAMES[ts][r], String(r))));
+  sel.value = String(value || baseRes(ts));
 }
 
 async function audition(hit) {
@@ -507,6 +587,7 @@ function updateEditUi() {
   el.editBtn.disabled = !pattern; el.viewBtn.disabled = !pattern;
   el.delMine.hidden = source.kind !== 'mine';
   if (!pattern || !editing) return;
+  fillResOptions(el.resSel, pattern.timesig, pattern.res);
   const has = selStep >= 0, n = has ? pattern.notes.get(selStep) : null;
   el.selInfo.textContent = has ? `${slotName(selStep)}: ${n ? n.hit : 'empty'}` : 'Tap a spot to add a hit, or tap a hit to select it.';
   el.hitSeg.querySelectorAll('.seg').forEach(b => { b.disabled = !has; b.setAttribute('aria-pressed', String(has && b.dataset.hit === (n ? n.hit : ''))); });
@@ -548,9 +629,9 @@ function refreshPatternList() {
   sel.value = source.kind === 'example' ? source.id : source.kind === 'mine' ? 'mine:' + source.id : '__current';
 }
 
-function flashSave(text) {
+function flashSave(text, ms) {
   el.saveMsg.textContent = text;
-  clearTimeout(flashSave.t); flashSave.t = setTimeout(() => { el.saveMsg.textContent = ''; }, 3000);
+  clearTimeout(flashSave.t); flashSave.t = setTimeout(() => { el.saveMsg.textContent = ''; }, ms || 3000);
 }
 function saveToMine() {
   let title = pattern.title.trim() || 'My pattern';
@@ -584,7 +665,8 @@ function createNewPattern() {
   const name = el.newName.value.trim() || 'My pattern';
   const inst = (sampleIndex.instruments[el.instrSel.value] || {}).label || 'Caixa';
   el.newDlg.close();
-  if (loadPatternData({ title: name, bars: 1, timesig: ts, instrument: inst, notes: [] }, fileSlug(name), { kind: 'new' })) enterEdit();
+  const res = +el.newRes.value || baseRes(ts);
+  if (loadPatternData({ title: name, timesig: ts, bars: 1, resolution: res, instrument: inst, notes: [] }, fileSlug(name), { kind: 'new' })) enterEdit();
 }
 
 // With None chosen there is nothing for the bim bom volume to control, so grey it out.
@@ -698,7 +780,10 @@ el.editBtn.addEventListener('click', () => (editing ? exitEdit() : enterEdit()))
 el.ebDone.addEventListener('click', exitEdit);
 el.undoBtn.addEventListener('click', undo);
 el.redoBtn.addEventListener('click', redo);
-el.newBtn.addEventListener('click', () => { el.newName.value = 'My pattern'; el.newDlg.showModal(); });
+const newTs = () => (document.querySelector('input[name="newTs"]:checked') || {}).value || '4/4';
+el.newBtn.addEventListener('click', () => { el.newName.value = 'My pattern'; fillResOptions(el.newRes, newTs()); el.newDlg.showModal(); });
+document.querySelectorAll('input[name="newTs"]').forEach(r => r.addEventListener('change', () => fillResOptions(el.newRes, newTs())));
+el.resSel.addEventListener('change', () => { if (pattern) setResolution(+el.resSel.value); });
 el.newCreate.addEventListener('click', createNewPattern);
 el.newDlg.addEventListener('click', e => { if (e.target === el.newDlg) el.newDlg.close(); });
 el.saveMine.addEventListener('click', saveToMine);
@@ -727,7 +812,7 @@ window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); 
 let resizeTimer = 0;
 window.addEventListener('resize', () => {  // rotating a phone can flip between the strip and stacked layouts
   clearTimeout(resizeTimer);
-  resizeTimer = setTimeout(() => { if (pattern && editing && wantStacked() !== stacked) render(); }, 150);
+  resizeTimer = setTimeout(() => { if (pattern && layoutKey(chooseLayout()) !== layoutKey(layout)) render(); }, 150);
 });
 
 async function init() {

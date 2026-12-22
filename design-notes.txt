@@ -23,30 +23,38 @@ WHAT THE USER SEES
 
 TIME SIGNATURES AND GRID
  Both have 4 counts per bar. BPM is the speed of the count (a quarter note in 4/4, the 4 counts in 6/8).
- 4/4   16 slots per bar, 4 per count.    labels:  1 e and a  2 e and a  3 e and a  4 e and a
- 6/8   12 slots per bar, 3 per count.    labels:  1 and a  2 and a  3 and a  4 and a
+ A pattern has a RESOLUTION: the number of slots in a bar (slots per count = resolution / 4).
+   4/4   16 (normal, 4 per count: 1 e and a)   32 (8 per count: 32nds)   48 (12 per count: 16ths AND triplets)
+   6/8   12 (normal, 3 per count: 1 and a)     24 (6 per count)          48 (12 per count)
  (the 6/8 labelling is how the band leader counts it)
- Every slot gets a label, highlighted when playing.
+ One pattern has one resolution. 32nds plus triplets together would need 96 slots, which is not offered.
+ Labels: the usual names (e, and, a) sit over the slots they belong to; the other slots are unlabelled faint ticks.
+   4/4 at 48 also labels the 8th-triplet slots "trip" and "let" (italic, orange). 16th-triplet slots in between are unlabelled.
+ Every labelled slot highlights when playing.
+ Changing resolution in the editor keeps each hit at the same moment in time. It is refused (with a plain message) if a hit
+ would land between two slots; going 16 > 48 > 16 works, 32 <> 48 only for the hits that fall on shared positions. Undo covers it.
+ Layout: a bar is one strip when every slot is wide enough (editing: 40 px to tap; viewing: 14 px). Otherwise each count gets its
+ own row, and a count with many slots is split over 2, 3 or more rows so slots stay at least that wide (stacked, "fine" layout).
 
 
 PATTERN FILE  (json, uploadable, shown in the Help screen)
+ Written by the app. People are not expected to hand-write it, so positions are plain slot numbers (no mnemonics).
  top level
   title        optional
-  bars         whole number 1-32
   timesig      "4/4" or "6/8"
+  bars         whole number 1-32
+  resolution   slots per bar: 4/4 16, 32 or 48. 6/8 12, 24 or 48
   instrument   sample set name, e.g. "Caixa". Default only: user can switch on screen
   notes        list of hits
  each note
-  at           "bar.position"
-                named position: "1.1" (bar 1, on count 1), "1.1e", "1.1and", "1.1a", "2.3and" ...
-                a bare number is a count, so "2.3" is bar 2 on count 3
-                6/8 has no "e" (positions are 1, 1and, 1a, 2 ...)
-                to count steps instead, use a hash: "2.#7" is the 7th slot of bar 2 (1-16 in 4/4, 1-12 in 6/8)
+  at           "bar.slot": bar number, a dot, then the slot counted from 1 across the whole bar. "2.7" = bar 2, slot 7
   hit          "ghost", "normal" or "accent". Default "normal"
   swing        number -10..10, default 0. Negative = early, positive = late.
-                each whole step moves the hit by 2.5% of one slot, so 10 = a quarter of a slot (see SWING)
+                each whole step moves the hit by 2.5% of a STANDARD slot (4/4: a 16th note, 6/8: a third of a count),
+                whatever the resolution, so the same number sounds the same everywhere (see SWING)
  one hit per slot. Slots left out are rests.
- Bad files give plain-language errors naming the note, e.g. '6/8 has no "e" position (use and or a)'.
+ Older files have no "resolution" and name positions like "1.1e", "2.3and", "2.#7". They still load, and are written back in the
+ current format on save/download. Bad files give plain-language errors naming the note.
 
 
 SOUNDS

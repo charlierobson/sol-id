@@ -83,19 +83,21 @@ for mid, (label, bim, bom) in METRO.items():
 json.dump(index, open(f'{ROOT}/samples/index.json', 'w'), indent=2)
 
 # ---- example patterns
+# A note's position is "bar.slot": the bar, then the slot counted from 1 across the whole bar.
+# 4/4 has 16 slots per bar (4 per count), 6/8 has 12 (3 per count). The names below are only used to describe accents here.
 def tokens(ts):
     names = ['', 'e', 'and', 'a'] if ts == '4/4' else ['', 'and', 'a']
-    return [f'{c}{n}' for c in range(1, 5) for n in names]
+    return [(f'{c}{n}', (c - 1) * len(names) + i + 1) for c in range(1, 5) for i, n in enumerate(names)]
 
 def pattern(title, ts, accents_by_bar, swing_a=0):
-    toks = tokens(ts); notes = []
+    notes = []
     for b, acc in enumerate(accents_by_bar, 1):
-        for t in toks:
+        for t, slot in tokens(ts):
             hit = 'accent' if t in acc else ('normal' if t[-1].isdigit() else 'ghost')
-            n = {'at': f'{b}.{t}', 'hit': hit}
+            n = {'at': f'{b}.{slot}', 'hit': hit}
             if swing_a and t.endswith('a') and ts == '6/8': n['swing'] = swing_a
             notes.append(n)
-    return {'title': title, 'bars': len(accents_by_bar), 'timesig': ts, 'instrument': 'Caixa', 'notes': notes}
+    return {'title': title, 'timesig': ts, 'bars': len(accents_by_bar), 'resolution': 16 if ts == '4/4' else 12, 'instrument': 'Caixa', 'notes': notes}
 
 pats = {
   'caixa-4-4-basic.json': pattern('Caixa 4/4 - 16ths, accents on 1 and 3', '4/4', [['1', '3'], ['1', '2and', '4']]),
@@ -112,11 +114,11 @@ def swung_16ths(title, bars=2):
     notes = []
     for b in range(1, bars + 1):
         for c in range(1, 5):
-            for sub, hit, sw in feel:
-                n = {'at': f'{b}.{c}{sub}', 'hit': hit}
+            for i, (sub, hit, sw) in enumerate(feel):
+                n = {'at': f'{b}.{(c - 1) * 4 + i + 1}', 'hit': hit}
                 if sw: n['swing'] = sw
                 notes.append(n)
-    return {'title': title, 'bars': bars, 'timesig': '4/4', 'instrument': 'Caixa', 'notes': notes}
+    return {'title': title, 'timesig': '4/4', 'bars': bars, 'resolution': 16, 'instrument': 'Caixa', 'notes': notes}
 
 pats['caixa-4-4-swing.json'] = swung_16ths('Caixa 4/4 - samba swing 16ths')
 os.makedirs(f'{ROOT}/patterns', exist_ok=True)

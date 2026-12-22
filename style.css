@@ -209,3 +209,10 @@ body.editing .cell.hit.empty::after, body.editing .scell .hit.empty::after { con
 .sound-in .field input[type=range] { width: 100%; min-height: 32px; }
 .controls { margin-bottom: 12px; }
 .gut.wrap { white-space: normal; line-height: 1.05; align-self: center; }
+
+/* finer grids: triplet labels, split count rows, tighter slots */
+.cell.lbl.trip, .slbl.trip { font-style: italic; color: var(--accent); }
+.bar.stacked .count-row.cont { border-top: 1px dashed var(--line); }
+.bar.stacked.fine .scell { grid-template-rows: 20px 56px 18px; }
+.tools .field select { width: auto; min-width: 0; max-width: 100%; }
+.editbar .btn { white-space: nowrap; }
