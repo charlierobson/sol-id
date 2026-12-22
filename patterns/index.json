@@ -1,0 +1,22 @@
+[
+  {
+    "file": "caixa-4-4-basic.json",
+    "title": "Caixa 4/4 - 16ths, accents on 1 and 3"
+  },
+  {
+    "file": "caixa-6-8-basic.json",
+    "title": "Caixa 6/8 - triplet count, accents on 1 and 3"
+  },
+  {
+    "file": "caixa-4-4-and.json",
+    "title": "Caixa 4/4 - accents on the \"and\""
+  },
+  {
+    "file": "caixa-6-8-and.json",
+    "title": "Caixa 6/8 - accents on the \"and\""
+  },
+  {
+    "file": "caixa-4-4-swing.json",
+    "title": "Caixa 4/4 - samba swing 16ths"
+  }
+]

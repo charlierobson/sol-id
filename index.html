@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Sol-id</title>
+<meta name="theme-color" content="#FF6E00">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="brand"><img class="logo" src="img/sol.jpg" width="44" height="44" alt="Sol Samba"><div class="brand-text"><h1>Sol-id</h1><p class="tagline">Get your samba timing solid</p></div></div>
+  <div class="top-actions">
+    <label class="btn">Load pattern<input type="file" id="file" accept=".json,application/json" hidden></label>
+    <button class="btn" id="helpBtn" type="button">Help</button>
+  </div>
+</div></header>
+
+<main>
+  <section class="controls" aria-label="Controls">
+    <div class="row">
+      <button id="play" class="btn primary big" type="button">&#9654; Play</button>
+      <label class="check"><input type="checkbox" id="loop" checked> Loop</label>
+      <label class="check"><input type="checkbox" id="countin"> Count-in</label>
+    </div>
+    <div class="row">
+      <label class="field grow"><span>Tempo <output id="bpmOut">100</output> bpm</span>
+        <input type="range" id="bpm" min="60" max="140" value="100">
+      </label>
+      <label class="field wide"><span>Pattern</span>
+        <select id="patternSel"></select>
+      </label>
+      <label class="field"><span>Instrument</span>
+        <select id="instrSel"></select>
+      </label>
+    </div>
+    <div class="row">
+      <label class="field grow"><span>Drum volume</span>
+        <input type="range" id="drumVol" min="0" max="100" value="90">
+      </label>
+      <label class="field grow"><span>Bim bom volume</span>
+        <input type="range" id="metVol" min="0" max="100" value="60">
+      </label>
+      <label class="field"><span>Click sound</span>
+        <select id="clickSel"></select>
+      </label>
+      <label class="check"><input type="checkbox" id="metMute"> Mute click</label>
+    </div>
+  </section>
+
+  <div id="errors" class="errors" role="alert" hidden></div>
+
+  <section aria-label="Pattern">
+    <h2 id="title">&nbsp;</h2>
+    <p id="meta" class="muted"></p>
+    <p class="file-actions"><button id="viewBtn" class="btn" type="button" disabled>Save or edit this pattern</button></p>
+    <div id="grid"></div>
+    <ul class="legend" aria-label="Legend">
+      <li><span class="marker ghost"></span> ghost</li>
+      <li><span class="marker normal"></span> normal</li>
+      <li><span class="marker accent"></span> accent</li>
+      <li><span class="mk bim"></span> bim</li>
+      <li><span class="mk bom"></span> bom</li>
+      <li id="swingLegend" hidden>&larr; early &middot; late &rarr;</li>
+    </ul>
+  </section>
+</main>
+
+<dialog id="view">
+  <form method="dialog" class="help-head"><h2>Pattern file</h2><button class="btn">Close</button></form>
+  <div class="help-body">
+    <p class="muted">File name: <code id="viewName"></code>. Download it, open it in any text editor (Notepad, TextEdit), change it, then use <b>Load pattern</b> to play your version.</p>
+    <div class="row">
+      <button id="dlBtn" class="btn primary" type="button">Download</button>
+      <button id="copyBtn" class="btn" type="button">Copy</button>
+      <span id="viewMsg" class="muted" role="status"></span>
+    </div>
+    <textarea id="viewText" class="json-view" readonly spellcheck="false" aria-label="Pattern file contents"></textarea>
+  </div>
+</dialog>
+
+<dialog id="help">
+  <form method="dialog" class="help-head"><h2>Making your own patterns</h2><button class="btn">Close</button></form>
+  <div class="help-body">
+    <p>A pattern is a small text file ending in <code>.json</code>. The easiest way to make one is to press <b>Save or edit this pattern</b>, change the saved file in a text editor, then use <b>Load pattern</b> to play it.</p>
+    <p>Here is an example:</p>
+<pre>{
+  "title": "My pattern",
+  "bars": 2,
+  "timesig": "4/4",
+  "instrument": "Caixa",
+  "notes": [
+    { "at": "1.1",    "hit": "accent" },
+    { "at": "1.1e",   "hit": "ghost" },
+    { "at": "1.1and", "hit": "normal", "swing": 3 },
+    { "at": "2.#7",   "hit": "normal" }
+  ]
+}</pre>
+    <p>Each line in <code>notes</code> is one hit. The title is optional.</p>
+    <h3>What each part means</h3>
+    <ul>
+      <li><code>bars</code> &ndash; how many bars to show and play (1 to 32).</li>
+      <li><code>timesig</code> &ndash; the time signature, <code>"4/4"</code> or <code>"6/8"</code>. A 4/4 bar has 16 steps and a 6/8 bar has 12.</li>
+      <li><code>instrument</code> &ndash; which drum sound to use (currently <code>Caixa</code>).</li>
+      <li><code>at</code> &ndash; where the hit goes: the bar number, a dot, then the position. <code>"2.3and"</code> is bar 2, on the &ldquo;and&rdquo; of count 3.</li>
+      <li><code>hit</code> &ndash; how hard to play it: <code>"ghost"</code> (soft), <code>"normal"</code> or <code>"accent"</code> (strong). If you leave it out, it plays as normal.</li>
+      <li><code>swing</code> &ndash; optional. A number from -10 to 10 that nudges the hit: below 0 plays it early, above 0 late. 10 is about a quarter of the gap between two 16th notes. Leave it out to play exactly on time. In the &ldquo;swung 16ths&rdquo; example, the second 16th is +2, the third &minus;3 and the fourth &minus;9.</li>
+    </ul>
+    <h3>Positions</h3>
+    <p>Name each position the way the leader counts it:</p>
+<pre>4/4  (16 steps)
+1  1e  1and  1a   2  2e  2and  2a   3  3e  3and  3a   4  4e  4and  4a
+
+6/8  (12 steps)
+1  1and  1a   2  2and  2a   3  3and  3a   4  4and  4a</pre>
+    <p>A plain number such as <code>"2.3"</code> means bar 2, right on count 3. You can also count steps: <code>"2.#7"</code> is the 7th step of bar 2 (1&ndash;16 in 4/4, 1&ndash;12 in 6/8).</p>
+    <p>Only one hit per position. Positions you leave out are silent. The bim bom row plays on every count by itself.</p>
+  </div>
+</dialog>
+
+<script src="app.js"></script>
+</body>
+</html>

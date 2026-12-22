@@ -1,0 +1,62 @@
+NOTE: these are the original design notes, kept for reference. The app (now called Sol-id) has moved on in a few places:
+ - swing: still -10..10, but each step is 2.5% of one slot (measured from a real samba recording), not 1%.
+ - positions: a bare number is a count ("2.3" = bar 2, count 3); to count steps use a hash ("2.#7").
+ - extras added: save/download a pattern, swing row and guide lines on the grid, three bim bom sounds.
+See README.md and the in-app Help for the current details.
+
+---
+
+create a web app that will allow me to show drum and play patterns as a training aid for a type of drum.
+editing is not required for now, but may well be in a future iteration.
+
+lanes (2)
+ lane 1 is tempo marker (metronome): 'bim' and 'bom' samples alternating, normal hits.
+  4/4: a click on every beat (1 2 3 4), alternating bim, bom, bim, bom.
+  6/8: a click on every count (1 2 3 4), alternating bim, bom, bim, bom. (alternative considered: counts 1 and 3 only)
+  user can mute / set volume of the metronome lane.
+ lane 2 is the training info for the specific drum type.
+
+data
+ supplied as a simple json doc, uploadable.
+ top level
+  bars (n), timesig as '4/4' or '6/8', instrument name e.g. 'Caixa'.
+  the instrument in the json is the default; user can override it on the playback screen.
+ each note is a node:
+  position as bar.position
+   position is either an ordinal or a named slot
+   4/4: 16 slots per bar. ordinal 1-16, or '1','1e','1and','1a','2','2e'... '4a'
+   6/8: 12 slots per bar. ordinal 1-12, or '1','1and','1a','2','2and','2a'... '4a'
+   ordinal = nth slot of the bar.
+  hit type 'ghost','normal','accent' (default 'normal' if omitted)
+  swing as a number -10..10: percent of one slot, negative = early, positive = late.
+ invalid notes (bad position, outside bar count) give an error naming the note.
+ there will be a help screen containing the json format.
+
+tempo
+ adjustable, default 100 bpm.
+ bpm = speed of the beat/count (quarter note in 4/4, the 4 counts in 6/8).
+
+it will
+ display a pattern on screen of N bars, in 4/4 and 6/8 time sigs.
+ display hits as distinct markers on the grid (16 slots/bar in 4/4, 12 slots/bar in 6/8).
+ visually distinguish between ghost, normal and accented hits (shape/size as well as colour).
+
+playback
+ applies the programmed swing per hit.
+ allows playback with a choice of instrument
+  each instrument sample set is a collection containing ghost, normal and accented hits.
+  potentially a number of each for variety (random or round-robin).
+ samples are provided, part of the package.
+ wav format for simplicity.
+ play / stop, loop, optional count-in.
+
+display
+ playback is animated with an indicator/highlight showing the hit as it plays.
+ 4/4 displays a label on each 16th: '1 e and a 2 e and a 3 e and a 4 e and a', highlighted when playing.
+ 6/8 displays a label on each of the 12 slots: '1 and a 2 and a 3 and a 4 and a', highlighted when playing.
+
+platform
+ static web app, built as a PWA (installable, works offline) so it works on phone and tablet, android and apple.
+ touch-friendly, responsive layout, portrait and landscape.
+ audio must start from a user tap (ios).
+ later option: wrap with Capacitor for store distribution.

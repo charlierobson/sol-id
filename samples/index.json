@@ -1,0 +1,29 @@
+{
+  "instruments": {
+    "caixa": {
+      "label": "Caixa",
+      "variants": {
+        "ghost": 2,
+        "normal": 2,
+        "accent": 2
+      }
+    }
+  },
+  "metronome": {
+    "deep-phone": {
+      "label": "Deep (phone-friendly)",
+      "bim": "samples/metronome/deep-phone/bim.wav",
+      "bom": "samples/metronome/deep-phone/bom.wav"
+    },
+    "deep": {
+      "label": "Deep (laptop / speakers)",
+      "bim": "samples/metronome/deep/bim.wav",
+      "bom": "samples/metronome/deep/bom.wav"
+    },
+    "click": {
+      "label": "Click",
+      "bim": "samples/metronome/click/bim.wav",
+      "bom": "samples/metronome/click/bom.wav"
+    }
+  }
+}

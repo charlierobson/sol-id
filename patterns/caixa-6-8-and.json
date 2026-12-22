@@ -1,0 +1,104 @@
+{
+ "title": "Caixa 6/8 - accents on the \"and\"",
+ "bars": 2,
+ "timesig": "6/8",
+ "instrument": "Caixa",
+ "notes": [
+  {
+   "at": "1.1",
+   "hit": "normal"
+  },
+  {
+   "at": "1.1and",
+   "hit": "accent"
+  },
+  {
+   "at": "1.1a",
+   "hit": "ghost"
+  },
+  {
+   "at": "1.2",
+   "hit": "normal"
+  },
+  {
+   "at": "1.2and",
+   "hit": "accent"
+  },
+  {
+   "at": "1.2a",
+   "hit": "ghost"
+  },
+  {
+   "at": "1.3",
+   "hit": "normal"
+  },
+  {
+   "at": "1.3and",
+   "hit": "accent"
+  },
+  {
+   "at": "1.3a",
+   "hit": "ghost"
+  },
+  {
+   "at": "1.4",
+   "hit": "normal"
+  },
+  {
+   "at": "1.4and",
+   "hit": "accent"
+  },
+  {
+   "at": "1.4a",
+   "hit": "ghost"
+  },
+  {
+   "at": "2.1",
+   "hit": "normal"
+  },
+  {
+   "at": "2.1and",
+   "hit": "accent"
+  },
+  {
+   "at": "2.1a",
+   "hit": "ghost"
+  },
+  {
+   "at": "2.2",
+   "hit": "normal"
+  },
+  {
+   "at": "2.2and",
+   "hit": "accent"
+  },
+  {
+   "at": "2.2a",
+   "hit": "ghost"
+  },
+  {
+   "at": "2.3",
+   "hit": "normal"
+  },
+  {
+   "at": "2.3and",
+   "hit": "accent"
+  },
+  {
+   "at": "2.3a",
+   "hit": "ghost"
+  },
+  {
+   "at": "2.4",
+   "hit": "normal"
+  },
+  {
+   "at": "2.4and",
+   "hit": "accent"
+  },
+  {
+   "at": "2.4a",
+   "hit": "ghost"
+  }
+ ]
+}
