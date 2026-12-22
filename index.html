@@ -52,9 +52,11 @@
     <div class="pattern-actions">
       <button id="editBtn" class="btn" type="button" disabled>Edit</button>
       <button id="newBtn" class="btn" type="button">New pattern</button>
-      <label class="btn">Load pattern<input type="file" id="file" accept=".json,application/json" hidden></label>
+      <label class="btn">Import<input type="file" id="file" accept=".json,application/json" hidden></label>
       <button id="viewBtn" class="btn" type="button" disabled>Download</button>
+      <button id="exportAll" class="btn" type="button" hidden>Export all my patterns</button>
     </div>
+    <p id="importMsg" class="muted" role="status" hidden></p>
     <div id="tools" class="tools" hidden>
       <label class="field grow"><span>Pattern name</span><input type="text" id="nameIn" maxlength="60" autocomplete="off"></label>
       <button id="saveMine" class="btn primary" type="button">Save to My patterns</button>
@@ -114,7 +116,7 @@
 <dialog id="view">
   <form method="dialog" class="help-head"><h2>Pattern file</h2><button class="btn">Close</button></form>
   <div class="help-body">
-    <p class="muted">File name: <code id="viewName"></code>. Download it, open it in any text editor (Notepad, TextEdit), change it, then use <b>Load pattern</b> to play your version.</p>
+    <p class="muted">File name: <code id="viewName"></code>. Download it, open it in any text editor (Notepad, TextEdit), change it, then use <b>Import</b> to bring your version back in.</p>
     <div class="row">
       <button id="dlBtn" class="btn primary" type="button">Download</button>
       <button id="copyBtn" class="btn" type="button">Copy</button>
@@ -129,7 +131,7 @@
   <div class="help-body">
     <h3>Playing a pattern</h3>
     <ul>
-      <li>Pick a pattern from the <b>Pattern</b> list. Ones you have saved are under <b>My patterns</b>. <b>Load pattern</b> (next to Edit) opens a pattern file from your device.</li>
+      <li>Pick a pattern from the <b>Pattern</b> list. Ones you have saved are under <b>My patterns</b>. <b>Import</b> adds patterns from a file someone has sent you.</li>
       <li>Press <b>Play</b> at the bottom of the screen. It plays round and round until you press Stop. The <b>Tempo</b> slider sets the speed, from 60 to 140 beats a minute.</li>
       <li>The grid shows each bar with the count above it, for example 1 e and a. A small hollow circle is a <b>ghost</b> hit (soft), a solid circle is <b>normal</b>, and an orange diamond is an <b>accent</b> (strong).</li>
       <li>A hit that is played a little early or late sits slightly to the left or right of its line. The row underneath shows an arrow (&larr; early, &rarr; late) and how much.</li>
@@ -142,10 +144,11 @@
       <li>With a hit selected, use <b>Rest / Ghost / Normal / Accent</b> to pick its type, and the early/late slider to nudge when it plays.</li>
       <li>Press <b>Play</b> to hear your changes. You can keep editing while it plays. <b>Undo</b> and <b>Redo</b> step back and forward through your changes.</li>
       <li>Type a name in the <b>Pattern name</b> box, then <b>Save to My patterns</b> keeps your version on this device (it is not shared with your other devices). <b>Delete</b> removes a saved pattern. <b>Download</b> saves a file you can share or keep as a backup.</li>
+      <li><b>Sharing:</b> <b>Export all my patterns</b> saves everything under My patterns as one file. Send it to your band mates, and they press <b>Import</b> to add the lot. A pattern with the same name is replaced by the new one.</li>
       <li>On a narrow phone, each count gets its own row while you edit, so the spots are big enough to tap.</li>
     </ul>
     <h3>Pattern files</h3>
-    <p>A pattern is a small text file ending in <code>.json</code>. You can also edit one in a text editor, then use <b>Load pattern</b> to play it. Here is an example:</p>
+    <p>A pattern is a small text file ending in <code>.json</code>. You can also edit one in a text editor, then use <b>Import</b> to bring it in. Here is an example:</p>
 <pre>{
   "title": "My pattern",
   "bars": 2,

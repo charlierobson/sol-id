@@ -129,7 +129,8 @@ SAVING AND LOADING PATTERNS
  My patterns        "Save to My patterns" keeps a copy on this device (browser storage). Saving again updates the same entry.
                     Editing a built-in example saves as a new "(my copy)". Delete removes one. Not shared between devices.
  Download           saves the pattern as a .json file (one hit per line). The file view also has a Copy button.
- Load pattern       choose a .json file from the device
+ Import             choose a .json file: one pattern, or a pack {"patterns":[...]}. Valid ones are added to My patterns (same title = replaced)
+ Export all my patterns  (shown once something is saved) downloads every My pattern as one pack file, for the leader to share
  Pattern dropdown   built-in examples, then a "My patterns" group, plus the current file / new pattern if not saved yet
  A pattern can also be edited in any text editor as a file, then loaded again.
  Help screen: playing a pattern (controls, how to read the grid, the bim bom sounds), on-screen editing, then the file format

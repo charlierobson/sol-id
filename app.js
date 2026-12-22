@@ -532,6 +532,7 @@ function refreshPatternList() {
     mine.forEach(m => og.appendChild(new Option(m.title, 'mine:' + m.id)));
     sel.appendChild(og);
   }
+  updateMineUi();
   sel.value = source.kind === 'example' ? source.id : source.kind === 'mine' ? 'mine:' + source.id : '__current';
 }
 
@@ -612,12 +613,48 @@ el.dlBtn.addEventListener('click', downloadPattern);
 el.view.addEventListener('click', e => { if (e.target === el.view) el.view.close(); });
 el.help.addEventListener('click', e => { if (e.target === el.help) el.help.close(); });
 
+function say(text) {
+  const m = $('importMsg'); m.textContent = text; m.hidden = !text;
+  clearTimeout(say.t); if (text) say.t = setTimeout(() => say(''), 6000);
+}
+function exportAll() {
+  const mine = readMine(); if (!mine.length) return;
+  const pack = { patterns: mine.map(m => ({ ...m.data, title: m.title })) };
+  const blob = new Blob([JSON.stringify(pack, null, 1) + '\n'], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a'); a.href = url; a.download = 'sol-id-my-patterns.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  say(`Saved ${mine.length} pattern${mine.length === 1 ? '' : 's'} to a file.`);
+}
+// A file can hold one pattern, or a list of them under "patterns". Everything good is added to My patterns.
 el.file.addEventListener('change', async () => {
   const f = el.file.files[0]; el.file.value = '';
   if (!f || !confirmDiscard()) return;
-  try { loadPatternData(JSON.parse(await f.text()), f.name, { kind: 'file' }); }
-  catch (e) { showErrors([`${f.name} could not be read. Look for a missing comma, bracket or quote mark.`]); }
+  let data;
+  try { data = JSON.parse(await f.text()); }
+  catch (e) { showErrors([`${f.name} could not be read. Look for a missing comma, bracket or quote mark.`]); return; }
+  const items = data && Array.isArray(data.patterns) ? data.patterns : [data];
+  const list = readMine(); let added = 0, updated = 0, bad = 0, last = null;
+  items.forEach((d, n) => {
+    const res = validatePattern(d);
+    if (res.errors) { bad++; return; }
+    const title = (typeof d.title === 'string' && d.title.trim()) || (items.length === 1 ? f.name.replace(/\.json$/i, '') : `Imported ${n + 1}`);
+    const rec = { id: 'p' + Date.now().toString(36) + n, title, data: { ...d, title } };
+    const i = list.findIndex(x => x.title === title);
+    if (i >= 0) { rec.id = list[i].id; list[i] = rec; updated++; } else { list.push(rec); added++; }
+    last = rec;
+  });
+  if (!last) { showErrors([`${f.name} has no patterns we could use. Check it is a Sol-id pattern file.`]); return; }
+  if (!store.set('mine', JSON.stringify(list))) { showErrors(['Your browser would not let us save on this device.']); return; }
+  loadPatternData(last.data, last.title, { kind: 'mine', id: last.id });
+  const parts = [];
+  if (added) parts.push(`${added} added`); if (updated) parts.push(`${updated} replaced`); if (bad) parts.push(`${bad} skipped (not valid)`);
+  say(`Imported: ${parts.join(', ')}. Find them under My patterns.`);
+  updateMineUi();
 });
+function updateMineUi() { $('exportAll').hidden = !readMine().length; }
+$('exportAll').addEventListener('click', exportAll);
 
 el.patternSel.addEventListener('change', async () => {
   const v = el.patternSel.value;

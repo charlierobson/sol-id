@@ -1,5 +1,5 @@
 // Offline cache. Bump VERSION when app files change.
-const VERSION = 'solid-v35';
+const VERSION = 'solid-v36';
 const SHELL = ['./', 'index.html', 'style.css', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-180.png', 'img/sol.jpg', 'samples/index.json', 'patterns/index.json'];
 
