@@ -72,7 +72,7 @@ PLAYBACK
  Tempo 60-140 bpm, default 100.
  Always loops until Stop is pressed (there is no loop switch and no count-in: neither was useful).
  Separate drum and bim bom volume. Choosing None in the Bim bom list silences the click (the volume slider greys out).
- The playing slot highlights in every row and the page scrolls to keep the current bar in view.
+ The playing slot highlights in every row and the page scrolls to keep the current bar in view (not while editing, so the page never moves under the person's finger).
  Settings are remembered on the device (tempo, volumes, bim bom sound including None).
 
 

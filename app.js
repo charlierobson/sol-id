@@ -229,7 +229,8 @@ function highlight(step) {
     cellsByStep[step].forEach(c => c.classList.add('on'));
     const bar = cellsByStep[step][0].closest('.bar');
     const r = bar.getBoundingClientRect();
-    if (r.top < 0 || r.bottom > window.innerHeight) bar.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    // follow the playhead down the page, but never while editing: the person is working somewhere on the page and must not be moved
+    if (!editing && (r.top < 0 || r.bottom > window.innerHeight)) bar.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
 }
 
@@ -277,13 +278,19 @@ function wantStacked() {
 }
 
 function render() {
+  // Rebuilding the grid empties it for a moment, which would shrink the page and throw the scroll position to the top.
+  // So hold the grid's height while rebuilding, then put the page back where it was.
+  const y = window.scrollY;
+  el.grid.style.minHeight = el.grid.offsetHeight + 'px';
   el.grid.textContent = '';
   cellsByStep = [];
-  if (!pattern) return;
+  if (!pattern) { el.grid.style.minHeight = ''; return; }
   stacked = wantStacked();
   const hasSwing = [...pattern.notes.values()].some(n => n.swing);
   $('swingLegend').hidden = !hasSwing;
   if (stacked) renderStacked(); else renderStrip(hasSwing || editing);
+  el.grid.style.minHeight = '';
+  if (Math.abs(window.scrollY - y) > 1) window.scrollTo({ top: y, behavior: 'instant' });
   if (tp.playing && tp.current >= 0 && cellsByStep[tp.current]) cellsByStep[tp.current].forEach(c => c.classList.add('on'));
 }
 
@@ -726,6 +733,7 @@ async function init() {
     for (const [id, info] of Object.entries(sampleIndex.instruments)) el.instrSel.add(new Option(info.label, id));
     for (const [id, info] of Object.entries(sampleIndex.metronome)) el.clickSel.add(new Option(info.label, id));
     el.clickSel.add(new Option('None', NO_CLICK));
+    if (sampleIndex.metronome['deep-phone']) el.clickSel.value = 'deep-phone'; // phone-friendly unless the person chose otherwise
     const savedClick = store.get('clickSel');
     if (savedClick && (savedClick === NO_CLICK || sampleIndex.metronome[savedClick])) el.clickSel.value = savedClick;
     syncClickUi();
