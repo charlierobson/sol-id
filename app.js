@@ -11,6 +11,7 @@ const COUNTS = 4;
 // Chosen from a measured samba recording, where the 4th 16th sits about 22% of a slot early.
 const SWING_PERCENT_PER_STEP = 2.5;
 const HITS = ['ghost', 'normal', 'accent'];
+const NO_CLICK = 'none'; // the "None" choice in the Bim bom list: no sound, no samples to load
 const slotsPerBar = ts => GRIDS[ts].perCount * COUNTS;
 
 /* ---------- pattern parsing / validation ---------- */
@@ -69,10 +70,14 @@ function validatePattern(d) {
 /* ---------- state ---------- */
 const $ = id => document.getElementById(id);
 const el = {
-  play: $('play'), bpm: $('bpm'), bpmOut: $('bpmOut'), loop: $('loop'), countin: $('countin'),
+  play: $('play'), bpm: $('bpm'), bpmOut: $('bpmOut'),
   patternSel: $('patternSel'), instrSel: $('instrSel'), drumVol: $('drumVol'), metVol: $('metVol'),
-  metMute: $('metMute'), clickSel: $('clickSel'), grid: $('grid'), errors: $('errors'), title: $('title'), meta: $('meta'), file: $('file'),
+  clickSel: $('clickSel'), grid: $('grid'), errors: $('errors'), file: $('file'),
   help: $('help'), helpBtn: $('helpBtn'),
+  editBtn: $('editBtn'), newBtn: $('newBtn'), tools: $('tools'), nameIn: $('nameIn'), saveMine: $('saveMine'), delMine: $('delMine'), saveMsg: $('saveMsg'),
+  editbar: $('editbar'), ebDone: $('ebDone'), undoBtn: $('undoBtn'), redoBtn: $('redoBtn'), selInfo: $('selInfo'), hitSeg: $('hitSeg'),
+  swRange: $('swRange'), swMinus: $('swMinus'), swPlus: $('swPlus'), swZero: $('swZero'), swOut: $('swOut'),
+  newDlg: $('newDlg'), newName: $('newName'), newCreate: $('newCreate'),
   view: $('view'), viewBtn: $('viewBtn'), viewText: $('viewText'), viewName: $('viewName'),
   copyBtn: $('copyBtn'), dlBtn: $('dlBtn'), viewMsg: $('viewMsg'),
 };
@@ -81,20 +86,22 @@ let pattern = null;
 let currentData = null; // the pattern as parsed from JSON, kept as-is for viewing / downloading
 let currentName = 'pattern.json';
 let cellsByStep = [];
+let editing = false, selStep = -1, dirty = false, stacked = false;
+let source = { kind: 'example', id: '' }; // example | mine | file | new
+let loadedTitle = '';
+let exampleList = [];
+const undoStack = [], redoStack = [];
 const buffers = {}; // instrument id -> {ghost:[buf], normal:[], accent:[]}; 'metronome' -> {bim, bom}
 const lastVariant = {};
 
 /* ---------- settings persistence (optional) ---------- */
 const store = {
   get(k) { try { return localStorage.getItem('solid.' + k); } catch (e) { return null; } },
-  set(k, v) { try { localStorage.setItem('solid.' + k, v); } catch (e) { /* ignore */ } },
+  set(k, v) { try { localStorage.setItem('solid.' + k, v); return true; } catch (e) { return false; } },
 };
 function restoreSettings() {
   for (const [k, node] of [['bpm', el.bpm], ['drumVol', el.drumVol], ['metVol', el.metVol]]) {
     const v = store.get(k); if (v != null && !isNaN(+v)) node.value = v;
-  }
-  for (const [k, node] of [['loop', el.loop], ['countin', el.countin], ['metMute', el.metMute]]) {
-    const v = store.get(k); if (v != null) node.checked = v === '1';
   }
   el.bpmOut.textContent = el.bpm.value;
 }
@@ -117,7 +124,7 @@ function ensureAudio() {
 function applyVolumes() {
   if (!ctx) return;
   drumGain.gain.value = el.drumVol.value / 100;
-  metGain.gain.value = el.metMute.checked ? 0 : el.metVol.value / 100;
+  metGain.gain.value = el.metVol.value / 100;
 }
 async function loadBuffer(url) {
   const data = await (await fetch(url)).arrayBuffer();
@@ -125,6 +132,7 @@ async function loadBuffer(url) {
 }
 async function loadMetronome() {
   const id = el.clickSel.value, key = 'metronome:' + id;
+  if (id === NO_CLICK) return;
   if (buffers[key]) return;
   const m = sampleIndex.metronome[id];
   buffers[key] = { bim: await loadBuffer(m.bim), bom: await loadBuffer(m.bom) };
@@ -154,7 +162,9 @@ function pickVariant(id, hit) {
 
 /* ---------- transport ---------- */
 const LOOKAHEAD = 0.12, TICK_MS = 25;
-const tp = { playing: false, step: 0, nextTime: 0, timer: 0, raf: 0, queue: [], endTime: null, current: -1 };
+const tp = { playing: false, step: 0, nextTime: 0, timer: 0, raf: 0, queue: [], current: -1 };
+
+function setPlayLabel(html) { el.play.innerHTML = html; }
 
 async function startPlayback() {
   if (!pattern || tp.playing) return;
@@ -166,21 +176,20 @@ async function startPlayback() {
     showErrors(['The sounds could not be loaded. Check your connection and try again.']);
     return;
   }
-  const spb = slotsPerBar(pattern.timesig);
   tp.playing = true;
-  tp.step = el.countin.checked ? -spb : 0;
+  tp.step = 0;
   tp.nextTime = ctx.currentTime + 0.1;
-  tp.queue = []; tp.endTime = null; tp.current = -1;
+  tp.queue = []; tp.current = -1;
   tp.timer = setInterval(schedule, TICK_MS);
   tp.raf = requestAnimationFrame(animate);
-  el.play.innerHTML = '&#9632; Stop';
+  setPlayLabel('&#9632; Stop');
 }
 
 function stopPlayback() {
   clearInterval(tp.timer); cancelAnimationFrame(tp.raf);
   tp.playing = false; tp.queue = [];
   highlight(-1);
-  el.play.innerHTML = '&#9654; Play';
+  setPlayLabel('&#9654; Play');
 }
 
 function schedule() {
@@ -188,25 +197,19 @@ function schedule() {
   const perCount = GRIDS[pattern.timesig].perCount;
   const total = pattern.bars * spb;
   const met = buffers['metronome:' + el.clickSel.value];
-  while (tp.endTime == null && tp.nextTime < ctx.currentTime + LOOKAHEAD) {
+  while (tp.nextTime < ctx.currentTime + LOOKAHEAD) {
     const slotDur = 60 / el.bpm.value / perCount;
     const t = tp.nextTime, step = tp.step;
-    const inBar = ((step % spb) + spb) % spb;
-    if (inBar % perCount === 0) {
+    const inBar = step % spb;
+    if (met && inBar % perCount === 0) { // met is empty when the bim bom is set to None
       const countIdx = inBar / perCount; // 0..3 -> bim bom bim bom
       playBuffer(met[countIdx % 2 === 0 ? 'bim' : 'bom'], t, metGain);
     }
-    if (step >= 0) {
-      const n = pattern.notes.get(step);
-      if (n) playBuffer(pickVariant(el.instrSel.value, n.hit), t + (n.swing * SWING_PERCENT_PER_STEP / 100) * slotDur, drumGain);
-      tp.queue.push({ t, step });
-    }
+    const n = pattern.notes.get(step);
+    if (n) playBuffer(pickVariant(el.instrSel.value, n.hit), t + (n.swing * SWING_PERCENT_PER_STEP / 100) * slotDur, drumGain);
+    tp.queue.push({ t, step });
     tp.nextTime += slotDur;
-    tp.step++;
-    if (tp.step >= total) {
-      if (el.loop.checked) tp.step = 0;
-      else { tp.endTime = tp.nextTime; clearInterval(tp.timer); }
-    }
+    tp.step = (step + 1) % total; // always loops
   }
 }
 
@@ -216,7 +219,6 @@ function animate() {
   let cur = null;
   while (tp.queue.length && tp.queue[0].t <= now) cur = tp.queue.shift();
   if (cur) { highlight(cur.step); }
-  if (tp.endTime != null && now >= tp.endTime) return stopPlayback();
   tp.raf = requestAnimationFrame(animate);
 }
 
@@ -237,15 +239,59 @@ function div(cls, text) {
   d.className = cls; if (text != null) d.textContent = text; return d;
 }
 
+/* ---- small builders shared by both layouts ---- */
+function makeMarker(n) {
+  const m = div('marker ' + n.hit);
+  m.title = n.hit + (n.swing ? `, swing ${n.swing}` : '');
+  if (n.swing) { m.style.position = 'relative'; m.style.left = `${n.swing * SWING_PERCENT_PER_STEP}%`; } // % of the slot width
+  return m;
+}
+// arrow points the way the hit is nudged (left = early, right = late), number = how much
+function swingNodes(n) {
+  const early = n.swing < 0, amt = +Math.abs(n.swing).toFixed(1);
+  const num = document.createElement('span'); num.className = 'n'; num.textContent = String(amt);
+  const arrow = document.createElement('span'); arrow.textContent = early ? '\u2190' : '\u2192';
+  return { nodes: early ? [arrow, num] : [num, arrow], title: `${early ? 'early' : 'late'} by ${amt}` };
+}
+function slotName(step) {
+  const g = GRIDS[pattern.timesig], spb = slotsPerBar(pattern.timesig);
+  const bar = Math.floor(step / spb) + 1, slot = step % spb;
+  const count = Math.floor(slot / g.perCount) + 1, name = g.names[slot % g.perCount];
+  return `bar ${bar}, count ${count}${name ? ' "' + name + '"' : ''}`;
+}
+function makeEditable(hitEl, step) {
+  hitEl.dataset.step = step;
+  if (!editing) return;
+  const n = pattern.notes.get(step);
+  hitEl.setAttribute('role', 'button'); hitEl.tabIndex = 0;
+  hitEl.setAttribute('aria-label', `${slotName(step)}: ${n ? n.hit : 'empty'}`);
+}
+
+/* ---- layout choice: stacked count rows only when editing and slots would be too narrow to tap ---- */
+const MIN_TAP_SLOT_PX = 40;
+function wantStacked() {
+  if (!editing || !pattern) return false;
+  const w = el.grid.clientWidth; if (!w) return false;
+  const gutter = w <= 520 ? 37 : 42; // matches the 2.3rem / 2.6rem label column
+  return (w - 18 - gutter) / slotsPerBar(pattern.timesig) < MIN_TAP_SLOT_PX;
+}
+
 function render() {
   el.grid.textContent = '';
   cellsByStep = [];
   if (!pattern) return;
+  stacked = wantStacked();
+  const hasSwing = [...pattern.notes.values()].some(n => n.swing);
+  $('swingLegend').hidden = !hasSwing;
+  if (stacked) renderStacked(); else renderStrip(hasSwing || editing);
+  if (tp.playing && tp.current >= 0 && cellsByStep[tp.current]) cellsByStep[tp.current].forEach(c => c.classList.add('on'));
+}
+
+// One long strip per bar: labels / click / drums / swing
+function renderStrip(showSwing) {
   const g = GRIDS[pattern.timesig];
   const spb = slotsPerBar(pattern.timesig);
   const instLabel = (sampleIndex.instruments[el.instrSel.value] || {}).label || 'Drum';
-  const hasSwing = [...pattern.notes.values()].some(n => n.swing);
-  $('swingLegend').hidden = !hasSwing;
   for (let b = 0; b < pattern.bars; b++) {
     const bar = div('bar');
     const h = document.createElement('h3'); h.textContent = `Bar ${b + 1}`; bar.appendChild(h);
@@ -261,28 +307,50 @@ function render() {
         const mk = div('mk ' + (count % 2 === 0 ? 'bim' : 'bom'));
         mk.title = count % 2 === 0 ? 'bim' : 'bom'; clk.appendChild(mk);
       }
-      const hit = div('cell' + beat);
       const n = pattern.notes.get(step);
-      if (n) {
-        const m = div('marker ' + n.hit);
-        m.title = n.hit + (n.swing ? `, swing ${n.swing}` : '');
-        if (n.swing) { m.style.position = 'relative'; m.style.left = `${n.swing * SWING_PERCENT_PER_STEP}%`; } // % of the slot width
-        hit.appendChild(m);
-      }
-      // swing row: arrow points the way the hit is nudged (left = early, right = late), number = how much
+      const hit = div('cell hit' + beat + (n ? '' : ' empty') + (step === selStep ? ' sel' : ''));
+      makeEditable(hit, step);
+      if (n) hit.appendChild(makeMarker(n));
       const sw = div('cell sw' + beat);
-      if (n && n.swing) {
-        const early = n.swing < 0, amt = Math.abs(n.swing);
-        const num = document.createElement('span'); num.className = 'n'; num.textContent = String(+amt.toFixed(1));
-        const arrow = document.createElement('span'); arrow.textContent = early ? '\u2190' : '\u2192';
-        sw.append(...(early ? [arrow, num] : [num, arrow]));
-        sw.title = `${early ? 'early' : 'late'} by ${+amt.toFixed(1)}`;
-      }
+      if (n && n.swing) { const s2 = swingNodes(n); sw.append(...s2.nodes); sw.title = s2.title; }
       rows.lbl.push(lbl); rows.click.push(clk); rows.hit.push(hit); rows.sw.push(sw);
       cellsByStep[step] = [lbl, clk, hit, sw];
     }
-    (hasSwing ? [rows.lbl, rows.click, rows.hit, rows.sw] : [rows.lbl, rows.click, rows.hit]).forEach(r => r.forEach(c => grid.appendChild(c)));
+    (showSwing ? [rows.lbl, rows.click, rows.hit, rows.sw] : [rows.lbl, rows.click, rows.hit]).forEach(r => r.forEach(c => grid.appendChild(c)));
     bar.appendChild(grid); el.grid.appendChild(bar);
+  }
+}
+
+// Narrow screens while editing: each count on its own row, so every slot is a big tap target
+function renderStacked() {
+  const g = GRIDS[pattern.timesig];
+  const spb = slotsPerBar(pattern.timesig), per = g.perCount;
+  for (let b = 0; b < pattern.bars; b++) {
+    const bar = div('bar stacked');
+    const h = document.createElement('h3'); h.textContent = `Bar ${b + 1}`; bar.appendChild(h);
+    for (let c = 0; c < COUNTS; c++) {
+      const row = div('count-row'); row.style.setProperty('--per', per);
+      const cg = div('cgut');
+      const mk = div('mk ' + (c % 2 === 0 ? 'bim' : 'bom')); mk.title = c % 2 === 0 ? 'bim' : 'bom';
+      cg.append(div('cnum', String(c + 1)), mk);
+      row.appendChild(cg);
+      for (let sub = 0; sub < per; sub++) {
+        const step = b * spb + c * per + sub;
+        const n = pattern.notes.get(step);
+        const cell = div('scell' + (sub === 0 ? ' beat' : ''));
+        const lbl = div('slbl', sub === 0 ? String(c + 1) : g.names[sub]);
+        const hit = div('hit' + (n ? '' : ' empty') + (step === selStep ? ' sel' : ''));
+        makeEditable(hit, step);
+        if (n) hit.appendChild(makeMarker(n));
+        const sw = div('ssw');
+        if (n && n.swing) { const s2 = swingNodes(n); sw.append(...s2.nodes); sw.title = s2.title; }
+        cell.append(lbl, hit, sw);
+        row.appendChild(cell);
+        cellsByStep[step] = [cell];
+      }
+      bar.appendChild(row);
+    }
+    el.grid.appendChild(bar);
   }
 }
 
@@ -297,7 +365,15 @@ function showErrors(list) {
   el.errors.append(p, ul);
 }
 
-function loadPatternData(data, name) {
+// The dropdown is the only place the pattern name is shown, so keep its label in step with the name box.
+function updateTitleLabel() {
+  if (!pattern || source.kind === 'example') return;
+  const opt = el.patternSel.selectedOptions[0]; if (!opt) return;
+  const t = pattern.title.trim() || 'Untitled';
+  opt.textContent = source.kind === 'file' ? `${t} (from file)` : source.kind === 'new' ? `${t} (new)` : t;
+}
+
+function loadPatternData(data, name, src) {
   const res = validatePattern(data);
   if (res.errors) { showErrors(res.errors); return false; }
   showErrors([]);
@@ -305,14 +381,18 @@ function loadPatternData(data, name) {
   pattern = res.pattern;
   currentData = data;
   currentName = name || 'pattern.json';
-  el.viewBtn.disabled = false;
+  source = src || { kind: 'file' };
+  loadedTitle = pattern.title;
+  dirty = false; editing = false; selStep = -1;
+  undoStack.length = 0; redoStack.length = 0;
   const want = pattern.instrument.toLowerCase();
   const id = Object.keys(sampleIndex.instruments).find(k => k === want || sampleIndex.instruments[k].label.toLowerCase() === want);
   if (id) el.instrSel.value = id;
   else if (pattern.instrument) showErrors([`Instrument "${pattern.instrument}" has no samples; using ${el.instrSel.selectedOptions[0].textContent}.`]);
-  el.title.textContent = pattern.title || 'Untitled pattern';
-  el.meta.textContent = `${pattern.bars} bar${pattern.bars > 1 ? 's' : ''} · ${pattern.timesig} · ${pattern.notes.size} hits`;
+  el.nameIn.value = pattern.title;
+  refreshPatternList();
   render();
+  updateEditUi();
   return true;
 }
 
@@ -335,6 +415,7 @@ function downloadPattern() {
   a.href = url; a.download = downloadName();
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
+  dirty = false;
 }
 function flashMsg(text) {
   el.viewMsg.textContent = text;
@@ -347,8 +428,158 @@ async function copyPattern() {
   flashMsg('Select all and copy it yourself (Ctrl or Cmd + C)');
 }
 
+/* ---------- editing ---------- */
+function stepToAt(step) {
+  const g = GRIDS[pattern.timesig], spb = slotsPerBar(pattern.timesig);
+  const bar = Math.floor(step / spb) + 1, slot = step % spb;
+  return `${bar}.${Math.floor(slot / g.perCount) + 1}${g.names[slot % g.perCount]}`;
+}
+// rebuild the saved/downloadable pattern from what is on screen
+function syncData() {
+  const notes = [...pattern.notes.entries()].sort((a, b) => a[0] - b[0]).map(([step, n]) => {
+    const o = { at: stepToAt(step), hit: n.hit };
+    if (n.swing) o.swing = +n.swing.toFixed(1);
+    return o;
+  });
+  currentData = { ...currentData, title: pattern.title, notes };
+}
+
+const snap = () => JSON.stringify([...pattern.notes.entries()]);
+let lastUndoKey = '', lastUndoTime = 0;
+function pushUndo(key) {
+  const now = Date.now();
+  if (key && key === lastUndoKey && now - lastUndoTime < 800) { lastUndoTime = now; return; } // one undo step per slider drag
+  lastUndoKey = key || ''; lastUndoTime = now;
+  undoStack.push(snap()); if (undoStack.length > 100) undoStack.shift();
+  redoStack.length = 0;
+}
+function afterEdit() { syncData(); dirty = true; render(); updateEditUi(); }
+function undo() { if (!undoStack.length) return; redoStack.push(snap()); pattern.notes = new Map(JSON.parse(undoStack.pop())); lastUndoKey = ''; afterEdit(); }
+function redo() { if (!redoStack.length) return; undoStack.push(snap()); pattern.notes = new Map(JSON.parse(redoStack.pop())); lastUndoKey = ''; afterEdit(); }
+
+function setHit(step, hit) { // hit '' = rest
+  pushUndo();
+  if (!hit) pattern.notes.delete(step);
+  else { const old = pattern.notes.get(step); pattern.notes.set(step, { hit, swing: old ? old.swing : 0 }); }
+  afterEdit();
+}
+function setSwing(step, v) {
+  const n = pattern.notes.get(step); if (!n) return;
+  v = Math.max(-10, Math.min(10, v));
+  pushUndo('swing' + step);
+  n.swing = v; afterEdit();
+}
+
+async function audition(hit) {
+  try {
+    await ensureAudio(); await loadInstrument(el.instrSel.value);
+    playBuffer(pickVariant(el.instrSel.value, hit), ctx.currentTime, drumGain);
+  } catch (e) { /* silent: the grid still works without sound */ }
+}
+
+// tap an empty slot: add a ghost. Tap a hit: select it. Tap the selected hit again: ghost > normal > accent > rest
+function onSlotTap(step) {
+  const n = pattern.notes.get(step);
+  if (!n) { selStep = step; setHit(step, 'ghost'); audition('ghost'); return; }
+  if (selStep !== step) { selStep = step; render(); updateEditUi(); audition(n.hit); return; }
+  const order = ['ghost', 'normal', 'accent', ''];
+  const next = order[(order.indexOf(n.hit) + 1) % order.length];
+  setHit(step, next); if (next) audition(next);
+}
+
+function updateEditUi() {
+  document.body.classList.toggle('editing', editing);
+  el.tools.hidden = !editing;
+  document.querySelectorAll('#editbar .eb-edit').forEach(e => { e.hidden = !editing; }); // the bar always shows Play; editing controls only while editing
+  el.editBtn.textContent = editing ? 'Done' : 'Edit';
+  el.editBtn.disabled = !pattern; el.viewBtn.disabled = !pattern;
+  el.delMine.hidden = source.kind !== 'mine';
+  if (!pattern || !editing) return;
+  const has = selStep >= 0, n = has ? pattern.notes.get(selStep) : null;
+  el.selInfo.textContent = has ? `${slotName(selStep)}: ${n ? n.hit : 'empty'}` : 'Tap a spot to add a hit, or tap a hit to select it.';
+  el.hitSeg.querySelectorAll('.seg').forEach(b => { b.disabled = !has; b.setAttribute('aria-pressed', String(has && b.dataset.hit === (n ? n.hit : ''))); });
+  const sw = n ? n.swing : 0;
+  [el.swRange, el.swMinus, el.swPlus, el.swZero].forEach(c => { c.disabled = !n; });
+  el.swRange.value = sw;
+  el.swOut.textContent = sw === 0 ? 'On time' : (sw < 0 ? `\u2190 ${-sw}` : `${sw} \u2192`);
+  el.undoBtn.disabled = !undoStack.length; el.redoBtn.disabled = !redoStack.length;
+}
+
+function enterEdit() {
+  if (!pattern) return;
+  editing = true; selStep = -1;
+  ensureAudio().then(() => loadInstrument(el.instrSel.value)).catch(() => {}); // warm up so the first tap has sound
+  render(); updateEditUi();
+  el.tools.scrollIntoView({ block: 'start', behavior: 'smooth' }); // bring the grid and controls into view
+}
+function exitEdit() { editing = false; selStep = -1; render(); updateEditUi(); }
+
+function confirmDiscard() {
+  return !dirty || window.confirm('You have changes that are not saved. Leave without saving?');
+}
+
+/* ---------- My patterns (kept on this device) ---------- */
+function readMine() { try { return JSON.parse(store.get('mine') || '[]'); } catch (e) { return []; } }
+const fileSlug = t => (String(t).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'pattern') + '.json';
+
+function refreshPatternList() {
+  const sel = el.patternSel; sel.textContent = '';
+  if (source.kind === 'file' || source.kind === 'new') sel.add(new Option(`${pattern.title || 'Untitled'} (${source.kind === 'new' ? 'new' : 'from file'})`, '__current'));
+  exampleList.forEach(p => sel.add(new Option(p.title, p.file)));
+  const mine = readMine();
+  if (mine.length) {
+    const og = document.createElement('optgroup'); og.label = 'My patterns';
+    mine.forEach(m => og.appendChild(new Option(m.title, 'mine:' + m.id)));
+    sel.appendChild(og);
+  }
+  sel.value = source.kind === 'example' ? source.id : source.kind === 'mine' ? 'mine:' + source.id : '__current';
+}
+
+function flashSave(text) {
+  el.saveMsg.textContent = text;
+  clearTimeout(flashSave.t); flashSave.t = setTimeout(() => { el.saveMsg.textContent = ''; }, 3000);
+}
+function saveToMine() {
+  let title = pattern.title.trim() || 'My pattern';
+  if (source.kind === 'example' && title === loadedTitle) title += ' (my copy)';
+  pattern.title = title; el.nameIn.value = title; syncData();
+  const list = readMine();
+  const id = source.kind === 'mine' ? source.id : 'p' + Date.now().toString(36);
+  const rec = { id, title, data: structuredClone(currentData) };
+  const i = list.findIndex(x => x.id === id);
+  if (i >= 0) list[i] = rec; else list.push(rec);
+  if (!store.set('mine', JSON.stringify(list))) {
+    showErrors(['Your browser would not let us save on this device. Use Download to keep a copy instead.']);
+    return;
+  }
+  source = { kind: 'mine', id }; loadedTitle = title; dirty = false;
+  showErrors([]); refreshPatternList(); updateEditUi();
+  flashSave('Saved to My patterns');
+}
+function deleteMine() {
+  if (source.kind !== 'mine') return;
+  if (!window.confirm(`Delete "${pattern.title}" from My patterns?`)) return;
+  store.set('mine', JSON.stringify(readMine().filter(m => m.id !== source.id)));
+  dirty = false;
+  el.patternSel.value = exampleList.length ? exampleList[0].file : '';
+  el.patternSel.dispatchEvent(new Event('change'));
+}
+
+function createNewPattern() {
+  if (!confirmDiscard()) return;
+  const ts = (document.querySelector('input[name="newTs"]:checked') || {}).value || '4/4';
+  const name = el.newName.value.trim() || 'My pattern';
+  const inst = (sampleIndex.instruments[el.instrSel.value] || {}).label || 'Caixa';
+  el.newDlg.close();
+  if (loadPatternData({ title: name, bars: 1, timesig: ts, instrument: inst, notes: [] }, fileSlug(name), { kind: 'new' })) enterEdit();
+}
+
+// With None chosen there is nothing for the bim bom volume to control, so grey it out.
+function syncClickUi() { el.metVol.disabled = el.clickSel.value === NO_CLICK; }
+
 /* ---------- slider fill ---------- */
 function paintRange(r) {
+  if (r.id === 'swRange') return; // centred slider: no fill
   const pct = ((r.value - r.min) / (r.max - r.min)) * 100;
   r.style.setProperty('--fill', pct + '%');
 }
@@ -359,16 +590,11 @@ el.play.addEventListener('click', () => (tp.playing ? stopPlayback() : startPlay
 el.bpm.addEventListener('input', () => { el.bpmOut.textContent = el.bpm.value; store.set('bpm', el.bpm.value); });
 el.drumVol.addEventListener('input', () => { applyVolumes(); store.set('drumVol', el.drumVol.value); });
 el.metVol.addEventListener('input', () => { applyVolumes(); store.set('metVol', el.metVol.value); });
-el.metMute.addEventListener('change', () => { applyVolumes(); store.set('metMute', el.metMute.checked ? '1' : '0'); });
-el.loop.addEventListener('change', () => {
-  store.set('loop', el.loop.checked ? '1' : '0');
-  // turning loop back on while a final pass is pending isn't supported; stop cleanly instead
-});
 el.clickSel.addEventListener('change', async () => {
   store.set('clickSel', el.clickSel.value);
+  syncClickUi();
   if (tp.playing) { try { await loadMetronome(); } catch (e) { showErrors(['The bim bom sounds could not be loaded. Check your connection and try again.']); } }
 });
-el.countin.addEventListener('change', () => store.set('countin', el.countin.checked ? '1' : '0'));
 el.instrSel.addEventListener('change', async () => {
   render();
   if (tp.playing) { try { await loadInstrument(el.instrSel.value); } catch (e) { showErrors(['The drum sounds could not be loaded. Check your connection and try again.']); } }
@@ -388,16 +614,62 @@ el.help.addEventListener('click', e => { if (e.target === el.help) el.help.close
 
 el.file.addEventListener('change', async () => {
   const f = el.file.files[0]; el.file.value = '';
-  if (!f) return;
-  try { loadPatternData(JSON.parse(await f.text()), f.name); }
+  if (!f || !confirmDiscard()) return;
+  try { loadPatternData(JSON.parse(await f.text()), f.name, { kind: 'file' }); }
   catch (e) { showErrors([`${f.name} could not be read. Look for a missing comma, bracket or quote mark.`]); }
 });
 
 el.patternSel.addEventListener('change', async () => {
+  const v = el.patternSel.value;
+  if (v === '__current') return;
+  if (!confirmDiscard()) { refreshPatternList(); return; } // put the selection back
   try {
-    const r = await fetch('patterns/' + el.patternSel.value);
-    loadPatternData(await r.json(), el.patternSel.value);
+    if (v.startsWith('mine:')) {
+      const rec = readMine().find(m => 'mine:' + m.id === v);
+      if (!rec) throw new Error('missing');
+      loadPatternData(structuredClone(rec.data), fileSlug(rec.title), { kind: 'mine', id: rec.id });
+    } else {
+      const r = await fetch('patterns/' + v);
+      loadPatternData(await r.json(), v, { kind: 'example', id: v });
+    }
   } catch (e) { showErrors(['That pattern could not be loaded.']); }
+});
+
+/* ---------- editing controls ---------- */
+el.editBtn.addEventListener('click', () => (editing ? exitEdit() : enterEdit()));
+el.ebDone.addEventListener('click', exitEdit);
+el.undoBtn.addEventListener('click', undo);
+el.redoBtn.addEventListener('click', redo);
+el.newBtn.addEventListener('click', () => { el.newName.value = 'My pattern'; el.newDlg.showModal(); });
+el.newCreate.addEventListener('click', createNewPattern);
+el.newDlg.addEventListener('click', e => { if (e.target === el.newDlg) el.newDlg.close(); });
+el.saveMine.addEventListener('click', saveToMine);
+el.delMine.addEventListener('click', deleteMine);
+el.nameIn.addEventListener('input', () => { if (!pattern) return; pattern.title = el.nameIn.value; updateTitleLabel(); syncData(); dirty = true; });
+
+el.grid.addEventListener('click', e => {
+  if (!editing) return;
+  const c = e.target.closest('[data-step]'); if (c) onSlotTap(+c.dataset.step);
+});
+el.grid.addEventListener('keydown', e => {
+  if (!editing || (e.key !== 'Enter' && e.key !== ' ')) return;
+  const c = e.target.closest('[data-step]'); if (!c) return;
+  e.preventDefault(); onSlotTap(+c.dataset.step);
+});
+el.hitSeg.addEventListener('click', e => {
+  const b = e.target.closest('.seg'); if (!b || selStep < 0) return;
+  setHit(selStep, b.dataset.hit); if (b.dataset.hit) audition(b.dataset.hit);
+});
+el.swRange.addEventListener('input', () => setSwing(selStep, +el.swRange.value));
+el.swMinus.addEventListener('click', () => { const n = pattern.notes.get(selStep); if (n) setSwing(selStep, n.swing - 1); });
+el.swPlus.addEventListener('click', () => { const n = pattern.notes.get(selStep); if (n) setSwing(selStep, n.swing + 1); });
+el.swZero.addEventListener('click', () => setSwing(selStep, 0));
+
+window.addEventListener('beforeunload', e => { if (dirty) { e.preventDefault(); e.returnValue = ''; } });
+let resizeTimer = 0;
+window.addEventListener('resize', () => {  // rotating a phone can flip between the strip and stacked layouts
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => { if (pattern && editing && wantStacked() !== stacked) render(); }, 150);
 });
 
 async function init() {
@@ -407,9 +679,12 @@ async function init() {
     sampleIndex = await (await fetch('samples/index.json')).json();
     for (const [id, info] of Object.entries(sampleIndex.instruments)) el.instrSel.add(new Option(info.label, id));
     for (const [id, info] of Object.entries(sampleIndex.metronome)) el.clickSel.add(new Option(info.label, id));
+    el.clickSel.add(new Option('None', NO_CLICK));
     const savedClick = store.get('clickSel');
-    if (savedClick && sampleIndex.metronome[savedClick]) el.clickSel.value = savedClick;
+    if (savedClick && (savedClick === NO_CLICK || sampleIndex.metronome[savedClick])) el.clickSel.value = savedClick;
+    syncClickUi();
     const list = await (await fetch('patterns/index.json')).json();
+    exampleList = list;
     list.forEach(p => el.patternSel.add(new Option(p.title, p.file)));
     if (list.length) { el.patternSel.value = list[0].file; el.patternSel.dispatchEvent(new Event('change')); }
   } catch (e) {

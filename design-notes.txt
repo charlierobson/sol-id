@@ -7,13 +7,14 @@ PURPOSE
  A web app for Sol Samba to show and play drum patterns as a training aid, starting with the caixa (samba snare).
  Users are mostly non-technical band members, so all on-screen wording is plain language.
  Works on phone, tablet and laptop. Installable (PWA) and works offline.
- Editing patterns on screen is not built yet. Saving a pattern, editing the file in a text editor and loading it back is.
+ Patterns can be created and edited on screen (tap to add hits, set type and swing), kept on the device, or downloaded as a file.
 
 
 WHAT THE USER SEES
- header      orange band with the Sol Samba logo, "Sol-id", the tagline, and Load pattern / Help buttons
- controls    Play/Stop, Loop, Count-in, Tempo, Pattern, Instrument, Drum volume, Bim bom volume, Click sound, Mute click
- pattern     title, "2 bars - 4/4 - 32 hits", a "Save or edit this pattern" button, then one block per bar
+ header      orange band with the Sol Samba logo, "Sol-id", the tagline, and Help button
+ controls    Tempo, Pattern, Instrument, Drum volume, Bim bom volume, Bim bom (which sound set, or None)
+ bottom bar  pinned to the bottom of the screen: Play/Stop is always there; editing controls join it while editing
+ pattern     title, "2 bars - 4/4 - 32 hits", Edit / New pattern / Download buttons, then one block per bar
  each bar    rows:  labels / click (bim bom) / drum hits / swing (only if the pattern has swing)
  legend      ghost, normal, accent, bim, bom, and "early / late" arrows when swing is present
 
@@ -59,6 +60,7 @@ SOUNDS
    Deep (phone-friendly)    DEFAULT. 808-style low notes with added upper harmonics so the pitch is still heard on small speakers
    Deep (laptop / speakers) pure 808-style sines, louder and ringing a little longer. Needs speakers that can play bass
    Click                    short woodblock-style click
+   None                     no click at all (replaces the old Mute checkbox)
   Reason: phone speakers cannot reproduce deep bass; harmonics let the ear "fill in" the low note.
   Alternative considered for 6/8: click on counts 1 and 3 only (not done).
 
@@ -66,9 +68,10 @@ SOUNDS
 PLAYBACK
  Web Audio, scheduled slightly ahead so timing stays tight. Must start from a tap (iOS rule).
  Tempo 60-140 bpm, default 100.
- Loop (on by default), optional count-in (one bar of bim bom), separate drum and bim bom volume, mute click.
+ Always loops until Stop is pressed (there is no loop switch and no count-in: neither was useful).
+ Separate drum and bim bom volume. Choosing None in the Bim bom list silences the click (the volume slider greys out).
  The playing slot highlights in every row and the page scrolls to keep the current bar in view.
- Settings are remembered on the device (tempo, volumes, loop, count-in, mute, click sound).
+ Settings are remembered on the device (tempo, volumes, bim bom sound including None).
 
 
 SWING
@@ -103,12 +106,34 @@ DISPLAY
  Layout is responsive from 320 px wide up; no sideways scrolling. Touch targets at least 44 px.
 
 
+EDITING PATTERNS
+ Edit            switches the grid into edit mode (button becomes Done). New pattern starts an empty bar (name + 4/4 or 6/8).
+ Patterns are normally one bar that repeats. Existing multi-bar patterns can still be edited bar by bar.
+ In edit mode
+  tap an empty spot        adds a ghost hit (and plays it)
+  tap a hit                selects it (outlined)
+  tap the selected hit     cycles ghost > normal > accent > none
+  bottom bar               Play is always there; while editing it also has Undo, Redo, Done; Rest / Ghost / Normal / Accent buttons for the selected hit;
+                           early/late slider with - and + and a Reset to on-time
+  every change is heard    taps play the hit; Play loops the bar and picks up edits while it runs
+  Undo / Redo              up to 100 steps; dragging the swing slider counts as one step
+ Layout while editing depends on how wide a slot would be, not on the device:
+  slots under about 40 px wide (phone held upright)  ->  STACKED: one count per row, slots about 75 px (4/4) or 100 px (6/8) wide
+  otherwise (landscape phone, tablet, laptop)        ->  the normal strip, with taller 48 px tap targets
+  rotating the device switches layout without losing the pattern or the selection
+ Landscape: the bottom bar condenses into fewer, shorter rows so a whole bar stays visible above it.
+ Keyboard: slots are focusable; Enter or Space does the same as a tap.
+ Leaving with unsaved changes (switching pattern, loading a file, new pattern, closing the page) asks first.
+
 SAVING AND LOADING PATTERNS
+ My patterns        "Save to My patterns" keeps a copy on this device (browser storage). Saving again updates the same entry.
+                    Editing a built-in example saves as a new "(my copy)". Delete removes one. Not shared between devices.
+ Download           saves the pattern as a .json file (one hit per line). The file view also has a Copy button.
  Load pattern       choose a .json file from the device
- Pattern dropdown   built-in examples
- "Save or edit this pattern"  opens the file contents with Download and Copy buttons
-  workflow: download, edit in any text editor, Load pattern
- Help screen "Making your own patterns" explains every field in plain words, with a working example.
+ Pattern dropdown   built-in examples, then a "My patterns" group, plus the current file / new pattern if not saved yet
+ A pattern can also be edited in any text editor as a file, then loaded again.
+ Help screen: playing a pattern (controls, how to read the grid, the bim bom sounds), on-screen editing, then the file format
+ field by field in plain words with a working example.
 
 
 BUILT-IN EXAMPLE PATTERNS
@@ -138,7 +163,10 @@ KNOWN LIMITS AND OPEN ITEMS
  Not yet tested by ear (audio and swing feel) or on real phones; only checked in a headless browser.
  Placeholder samples need replacing with real recordings; the logo is only 150 px so the large app icon is soft.
  Only one instrument. Other samba instruments (surdo, tamborim, repinique) would be new sample sets.
- No on-screen editing yet. A second accent level (heavy vs medium) is a possible addition.
- "Mute click" and "Click sound" could be renamed to say "bim bom" for consistency.
+ A second accent level (heavy vs medium) is a possible addition.
+ Editing is new and has only been tested in a headless browser, not by hand on real devices.
+ Editing limits: time signature is fixed when a pattern is created, no add/remove bar buttons, no copy-bar or
+ "apply this feel to every count" tools, My patterns live only on one device (no share-by-link yet).
+ The "Click" row label and the legend still say click; the sound-set dropdown is now called "Bim bom".
  On a phone the tagline pushes the header buttons onto a second row.
- Possible later: remember uploaded patterns, share a pattern by link, metronome on counts 1 and 3 only in 6/8.
+ Possible later: share a pattern by link, bulk tools (copy a count to all counts, apply a swing feel), metronome on counts 1 and 3 only in 6/8.

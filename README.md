@@ -17,6 +17,7 @@ Run locally:
 Install on phone/tablet: host the folder over HTTPS, open it, then "Add to Home Screen".
 Bump `VERSION` in `sw.js` whenever you change app files so installed copies refresh.
 
+Patterns can be created and edited in the app (Edit / New pattern) and kept under My patterns, or downloaded as files.
 Pattern format: see the Help button in the app.
 Samples: `samples/<id>/<ghost|normal|accent>_<n>.wav`, listed in `samples/index.json`.
 The shipped wavs are synthesised placeholders (`python3 tools/make_assets.py`); drop in real recordings with the same names.
