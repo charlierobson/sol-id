@@ -1,62 +1,144 @@
-NOTE: these are the original design notes, kept for reference. The app (now called Sol-id) has moved on in a few places:
- - swing: still -10..10, but each step is 2.5% of one slot (measured from a real samba recording), not 1%.
- - positions: a bare number is a count ("2.3" = bar 2, count 3); to count steps use a hash ("2.#7").
- - extras added: save/download a pattern, swing row and guide lines on the grid, three bim bom sounds.
-See README.md and the in-app Help for the current details.
+SOL-ID  -  design spec
+"Get your samba timing solid"
+Last updated 22 Dec 2026. (The original, shorter notes are in the first git commit.)
 
----
 
-create a web app that will allow me to show drum and play patterns as a training aid for a type of drum.
-editing is not required for now, but may well be in a future iteration.
+PURPOSE
+ A web app for Sol Samba to show and play drum patterns as a training aid, starting with the caixa (samba snare).
+ Users are mostly non-technical band members, so all on-screen wording is plain language.
+ Works on phone, tablet and laptop. Installable (PWA) and works offline.
+ Editing patterns on screen is not built yet. Saving a pattern, editing the file in a text editor and loading it back is.
 
-lanes (2)
- lane 1 is tempo marker (metronome): 'bim' and 'bom' samples alternating, normal hits.
-  4/4: a click on every beat (1 2 3 4), alternating bim, bom, bim, bom.
-  6/8: a click on every count (1 2 3 4), alternating bim, bom, bim, bom. (alternative considered: counts 1 and 3 only)
-  user can mute / set volume of the metronome lane.
- lane 2 is the training info for the specific drum type.
 
-data
- supplied as a simple json doc, uploadable.
+WHAT THE USER SEES
+ header      orange band with the Sol Samba logo, "Sol-id", the tagline, and Load pattern / Help buttons
+ controls    Play/Stop, Loop, Count-in, Tempo, Pattern, Instrument, Drum volume, Bim bom volume, Click sound, Mute click
+ pattern     title, "2 bars - 4/4 - 32 hits", a "Save or edit this pattern" button, then one block per bar
+ each bar    rows:  labels / click (bim bom) / drum hits / swing (only if the pattern has swing)
+ legend      ghost, normal, accent, bim, bom, and "early / late" arrows when swing is present
+
+
+TIME SIGNATURES AND GRID
+ Both have 4 counts per bar. BPM is the speed of the count (a quarter note in 4/4, the 4 counts in 6/8).
+ 4/4   16 slots per bar, 4 per count.    labels:  1 e and a  2 e and a  3 e and a  4 e and a
+ 6/8   12 slots per bar, 3 per count.    labels:  1 and a  2 and a  3 and a  4 and a
+ (the 6/8 labelling is how the band leader counts it)
+ Every slot gets a label, highlighted when playing.
+
+
+PATTERN FILE  (json, uploadable, shown in the Help screen)
  top level
-  bars (n), timesig as '4/4' or '6/8', instrument name e.g. 'Caixa'.
-  the instrument in the json is the default; user can override it on the playback screen.
- each note is a node:
-  position as bar.position
-   position is either an ordinal or a named slot
-   4/4: 16 slots per bar. ordinal 1-16, or '1','1e','1and','1a','2','2e'... '4a'
-   6/8: 12 slots per bar. ordinal 1-12, or '1','1and','1a','2','2and','2a'... '4a'
-   ordinal = nth slot of the bar.
-  hit type 'ghost','normal','accent' (default 'normal' if omitted)
-  swing as a number -10..10: percent of one slot, negative = early, positive = late.
- invalid notes (bad position, outside bar count) give an error naming the note.
- there will be a help screen containing the json format.
+  title        optional
+  bars         whole number 1-32
+  timesig      "4/4" or "6/8"
+  instrument   sample set name, e.g. "Caixa". Default only: user can switch on screen
+  notes        list of hits
+ each note
+  at           "bar.position"
+                named position: "1.1" (bar 1, on count 1), "1.1e", "1.1and", "1.1a", "2.3and" ...
+                a bare number is a count, so "2.3" is bar 2 on count 3
+                6/8 has no "e" (positions are 1, 1and, 1a, 2 ...)
+                to count steps instead, use a hash: "2.#7" is the 7th slot of bar 2 (1-16 in 4/4, 1-12 in 6/8)
+  hit          "ghost", "normal" or "accent". Default "normal"
+  swing        number -10..10, default 0. Negative = early, positive = late.
+                each whole step moves the hit by 2.5% of one slot, so 10 = a quarter of a slot (see SWING)
+ one hit per slot. Slots left out are rests.
+ Bad files give plain-language errors naming the note, e.g. '6/8 has no "e" position (use and or a)'.
 
-tempo
- adjustable, default 100 bpm.
- bpm = speed of the beat/count (quarter note in 4/4, the 4 counts in 6/8).
 
-it will
- display a pattern on screen of N bars, in 4/4 and 6/8 time sigs.
- display hits as distinct markers on the grid (16 slots/bar in 4/4, 12 slots/bar in 6/8).
- visually distinguish between ghost, normal and accented hits (shape/size as well as colour).
+SOUNDS
+ Drum
+  Each instrument is a set of wav samples: ghost, normal and accent, with several variants of each.
+  Variants are picked at random, never the same one twice running.
+  Only Caixa for now. Adding a set = a folder under samples/ plus an entry in samples/index.json.
+  The shipped samples are synthesised placeholders (tools/make_assets.py). Real recordings can replace them with the same file names.
+  The caixa placeholder was tuned towards a deeper snare body with slightly shorter ring.
+ Bim bom (the click lane)
+  A click on every count in both time signatures, alternating bim, bom, bim, bom. Bim is slightly higher, bom the lowest.
+  Three sound sets (choice is remembered):
+   Deep (phone-friendly)    DEFAULT. 808-style low notes with added upper harmonics so the pitch is still heard on small speakers
+   Deep (laptop / speakers) pure 808-style sines, louder and ringing a little longer. Needs speakers that can play bass
+   Click                    short woodblock-style click
+  Reason: phone speakers cannot reproduce deep bass; harmonics let the ear "fill in" the low note.
+  Alternative considered for 6/8: click on counts 1 and 3 only (not done).
 
-playback
- applies the programmed swing per hit.
- allows playback with a choice of instrument
-  each instrument sample set is a collection containing ghost, normal and accented hits.
-  potentially a number of each for variety (random or round-robin).
- samples are provided, part of the package.
- wav format for simplicity.
- play / stop, loop, optional count-in.
 
-display
- playback is animated with an indicator/highlight showing the hit as it plays.
- 4/4 displays a label on each 16th: '1 e and a 2 e and a 3 e and a 4 e and a', highlighted when playing.
- 6/8 displays a label on each of the 12 slots: '1 and a 2 and a 3 and a 4 and a', highlighted when playing.
+PLAYBACK
+ Web Audio, scheduled slightly ahead so timing stays tight. Must start from a tap (iOS rule).
+ Tempo 60-140 bpm, default 100.
+ Loop (on by default), optional count-in (one bar of bim bom), separate drum and bim bom volume, mute click.
+ The playing slot highlights in every row and the page scrolls to keep the current bar in view.
+ Settings are remembered on the device (tempo, volumes, loop, count-in, mute, click sound).
 
-platform
- static web app, built as a PWA (installable, works offline) so it works on phone and tablet, android and apple.
- touch-friendly, responsive layout, portrait and landscape.
- audio must start from a user tap (ios).
- later option: wrap with Capacitor for store distribution.
+
+SWING
+ Hits are nudged early or late from the even grid, per hit.
+ Measured from the "Samba Swing" example at amizade-montereno.nl/samba-swing (about 116 bpm, 12 repeats per position):
+   position   timing vs even grid   as % of a 16th   loudness (dB from loudest)
+   1          about on time         about 0%          0   (heavy accent)
+   e          +7 ms  (late)         +5%               -7
+   and        -10 ms (early)        -8%               -9  (ghost)
+   a          -29 ms (early)        -22%              -5  (accent)
+ The feel: the first three notes drift behind, the fourth snaps early to catch the next beat.
+ That is why the scale is 2.5% per step: -9 for the fourth note needed to be reachable inside -10..10.
+ In the "samba swing 16ths" example pattern the values are 0 / +2 / -3 / -9 with hits accent / normal / ghost / accent.
+ Assumptions to check by ear: offsets scale with tempo (same percent of a slot), and one accent level is enough
+ (in the recording the 4th note is about 5 dB softer than the 1).
+ On screen
+  the marker sits left or right of its slot by the true amount
+  a faint guide line runs through the middle of every slot so early/late reads clearly
+  a Swing row under the drums shows an arrow (left = early, right = late) and the number
+  on very narrow screens (under about 420 px) the number is dropped and only the arrow shows; tapping a swing cell gives the wording
+
+
+DISPLAY
+ Hit markers (shape as well as colour, so they work without colour):
+  ghost   small hollow circle
+  normal  solid circle
+  accent  large orange diamond
+ Click lane: bim = filled square, bom = hollow square.
+ Look and feel taken from solsamba.co.uk: orange #FF6E00 (darker #E66406 for fills on white), black, white, charcoal #333.
+ Black text on orange (white on orange fails contrast). Light and dark mode follow the device.
+ Sliders are custom-styled so they look the same in every browser.
+ Layout is responsive from 320 px wide up; no sideways scrolling. Touch targets at least 44 px.
+
+
+SAVING AND LOADING PATTERNS
+ Load pattern       choose a .json file from the device
+ Pattern dropdown   built-in examples
+ "Save or edit this pattern"  opens the file contents with Download and Copy buttons
+  workflow: download, edit in any text editor, Load pattern
+ Help screen "Making your own patterns" explains every field in plain words, with a working example.
+
+
+BUILT-IN EXAMPLE PATTERNS
+ Caixa 4/4 - 16ths, accents on 1 and 3
+ Caixa 6/8 - triplet count, accents on 1 and 3     (small swing on the "a" slots)
+ Caixa 4/4 - accents on the "and"
+ Caixa 6/8 - accents on the "and"
+ Caixa 4/4 - samba swing 16ths                     (from the measured recording)
+
+
+PLATFORM AND HOSTING
+ Static files, no build step, no server code. Relative paths everywhere so it works from a project URL.
+ PWA: manifest, icons (made from the Sol Samba logo), service worker with offline cache.
+ Update rule: bump VERSION in sw.js whenever app files change, or installed copies keep the old version.
+ Hosted from GitHub: https://github.com/charlierobson/sol-id  (Pages: https://charlierobson.github.io/sol-id/)
+ To run locally: python3 -m http.server 8000 in the project folder.
+ Store apps (Android/iOS) are a later option by wrapping the same code with Capacitor; a PWA is enough for now.
+
+
+NAME
+ Sol-id: "solid" with Sol in it, meaning steady timing. Tagline "Get your samba timing solid".
+ Considered: Sol-Fa (solfege, a nice ear-training pun but many would not get it), Sol School, Sol-dier, Sol-o Practice.
+ Availability as an app/domain name has not been checked.
+
+
+KNOWN LIMITS AND OPEN ITEMS
+ Not yet tested by ear (audio and swing feel) or on real phones; only checked in a headless browser.
+ Placeholder samples need replacing with real recordings; the logo is only 150 px so the large app icon is soft.
+ Only one instrument. Other samba instruments (surdo, tamborim, repinique) would be new sample sets.
+ No on-screen editing yet. A second accent level (heavy vs medium) is a possible addition.
+ "Mute click" and "Click sound" could be renamed to say "bim bom" for consistency.
+ On a phone the tagline pushes the header buttons onto a second row.
+ Possible later: remember uploaded patterns, share a pattern by link, metronome on counts 1 and 3 only in 6/8.
