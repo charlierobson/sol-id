@@ -101,7 +101,7 @@ DISPLAY
   ghost   small hollow circle
   normal  solid circle
   accent  large orange diamond
- Click lane: bim = filled square, bom = hollow square.
+ Bim bom lane: bim = filled square, bom = hollow square. Hidden by default; a tick box under Sound shows it (remembered).
  Look and feel taken from solsamba.co.uk: orange #FF6E00 (darker #E66406 for fills on white), black, white, charcoal #333.
  Black text on orange (white on orange fails contrast). Light and dark mode follow the device.
  Sliders are custom-styled so they look the same in every browser.

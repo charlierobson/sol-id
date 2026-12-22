@@ -208,3 +208,4 @@ body.editing .cell.hit.empty::after, body.editing .scell .hit.empty::after { con
 .sound-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; padding: 0 12px 12px; }
 .sound-in .field input[type=range] { width: 100%; min-height: 32px; }
 .controls { margin-bottom: 12px; }
+.gut.wrap { white-space: normal; line-height: 1.05; align-self: center; }

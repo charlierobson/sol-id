@@ -72,7 +72,7 @@ const $ = id => document.getElementById(id);
 const el = {
   play: $('play'), bpm: $('bpm'), bpmOut: $('bpmOut'),
   patternSel: $('patternSel'), instrSel: $('instrSel'), drumVol: $('drumVol'), metVol: $('metVol'),
-  clickSel: $('clickSel'), grid: $('grid'), errors: $('errors'), file: $('file'),
+  clickSel: $('clickSel'), showClick: $('showClick'), grid: $('grid'), errors: $('errors'), file: $('file'),
   help: $('help'), helpBtn: $('helpBtn'),
   editBtn: $('editBtn'), newBtn: $('newBtn'), tools: $('tools'), nameIn: $('nameIn'), saveMine: $('saveMine'), delMine: $('delMine'), saveMsg: $('saveMsg'),
   editbar: $('editbar'), ebDone: $('ebDone'), undoBtn: $('undoBtn'), redoBtn: $('redoBtn'), selInfo: $('selInfo'), hitSeg: $('hitSeg'),
@@ -104,6 +104,7 @@ function restoreSettings() {
     const v = store.get(k); if (v != null && !isNaN(+v)) node.value = v;
   }
   el.bpmOut.textContent = el.bpm.value;
+  el.showClick.checked = store.get('showClick') === '1'; // hidden unless the person asked for it
 }
 
 /* ---------- audio ---------- */
@@ -286,6 +287,7 @@ function render() {
   cellsByStep = [];
   if (!pattern) { el.grid.style.minHeight = ''; return; }
   stacked = wantStacked();
+  document.querySelectorAll('.clk-leg').forEach(li => { li.hidden = !el.showClick.checked; });
   const hasSwing = [...pattern.notes.values()].some(n => n.swing);
   $('swingLegend').hidden = !hasSwing;
   if (stacked) renderStacked(); else renderStrip(hasSwing || editing);
@@ -303,7 +305,8 @@ function renderStrip(showSwing) {
     const bar = div('bar');
     const h = document.createElement('h3'); h.textContent = `Bar ${b + 1}`; bar.appendChild(h);
     const grid = div('bar-grid'); grid.style.setProperty('--cols', spb);
-    const rows = { lbl: [div('gut', '')], click: [div('gut', 'Click')], hit: [div('gut', instLabel)], sw: [div('gut', 'Swing')] };
+    const showClick = el.showClick.checked;
+    const rows = { lbl: [div('gut', '')], click: [div('gut wrap', 'Bim bom')], hit: [div('gut', instLabel)], sw: [div('gut', 'Swing')] };
     for (let s = 0; s < spb; s++) {
       const step = b * spb + s;
       const sub = s % g.perCount, count = Math.floor(s / g.perCount);
@@ -321,9 +324,9 @@ function renderStrip(showSwing) {
       const sw = div('cell sw' + beat);
       if (n && n.swing) { const s2 = swingNodes(n); sw.append(...s2.nodes); sw.title = s2.title; }
       rows.lbl.push(lbl); rows.click.push(clk); rows.hit.push(hit); rows.sw.push(sw);
-      cellsByStep[step] = [lbl, clk, hit, sw];
+      cellsByStep[step] = showClick ? [lbl, clk, hit, sw] : [lbl, hit, sw];
     }
-    (showSwing ? [rows.lbl, rows.click, rows.hit, rows.sw] : [rows.lbl, rows.click, rows.hit]).forEach(r => r.forEach(c => grid.appendChild(c)));
+    [rows.lbl, showClick && rows.click, rows.hit, showSwing && rows.sw].filter(Boolean).forEach(r => r.forEach(c => grid.appendChild(c)));
     bar.appendChild(grid); el.grid.appendChild(bar);
   }
 }
@@ -339,7 +342,8 @@ function renderStacked() {
       const row = div('count-row'); row.style.setProperty('--per', per);
       const cg = div('cgut');
       const mk = div('mk ' + (c % 2 === 0 ? 'bim' : 'bom')); mk.title = c % 2 === 0 ? 'bim' : 'bom';
-      cg.append(div('cnum', String(c + 1)), mk);
+      cg.append(div('cnum', String(c + 1)));
+      if (el.showClick.checked) cg.append(mk);
       row.appendChild(cg);
       for (let sub = 0; sub < per; sub++) {
         const step = b * spb + c * per + sub;
@@ -599,6 +603,7 @@ el.play.addEventListener('click', () => (tp.playing ? stopPlayback() : startPlay
 el.bpm.addEventListener('input', () => { el.bpmOut.textContent = el.bpm.value; store.set('bpm', el.bpm.value); });
 el.drumVol.addEventListener('input', () => { applyVolumes(); store.set('drumVol', el.drumVol.value); });
 el.metVol.addEventListener('input', () => { applyVolumes(); store.set('metVol', el.metVol.value); });
+el.showClick.addEventListener('change', () => { store.set('showClick', el.showClick.checked ? '1' : '0'); render(); });
 el.clickSel.addEventListener('change', async () => {
   store.set('clickSel', el.clickSel.value);
   syncClickUi();
