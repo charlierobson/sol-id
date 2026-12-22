@@ -600,7 +600,15 @@ el.instrSel.addEventListener('change', async () => {
   render();
   if (tp.playing) { try { await loadInstrument(el.instrSel.value); } catch (e) { showErrors(['The drum sounds could not be loaded. Check your connection and try again.']); } }
 });
-el.helpBtn.addEventListener('click', () => el.help.showModal());
+// The version is read from the offline-cache file, so there is only one place to bump it.
+async function showVersion() {
+  try {
+    const t = await (await fetch('sw.js')).text();
+    const m = t.match(/VERSION\s*=\s*'solid-v(\d+)'/);
+    if (m) { $('ver').textContent = m[1]; $('verLine').hidden = false; }
+  } catch (e) { /* no version shown */ }
+}
+el.helpBtn.addEventListener('click', () => { showVersion(); el.help.showModal(); });
 el.viewBtn.addEventListener('click', () => {
   if (!currentData) return;
   el.viewName.textContent = downloadName();
