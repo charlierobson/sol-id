@@ -745,6 +745,14 @@ async function init() {
     showErrors(['Sol-id could not load its files. If you opened the file directly from your computer, open it from its web address instead.']);
   }
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    // When a new version of the app takes over, reload once so the person is not left running the old one
+    // (unless they are in the middle of editing, in which case it waits for their next visit).
+    let hadController = !!navigator.serviceWorker.controller, reloaded = false;
+    navigator.serviceWorker.addEventListener('controllerchange', () => {
+      if (!hadController) { hadController = true; return; } // the very first install is not an update
+      if (reloaded || editing || dirty || tp.playing) return;
+      reloaded = true; location.reload();
+    });
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
 }

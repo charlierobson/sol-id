@@ -173,3 +173,6 @@ KNOWN LIMITS AND OPEN ITEMS
  The "Click" row label and the legend still say click; the sound-set dropdown is now called "Bim bom".
  On a phone the tagline pushes the header buttons onto a second row.
  Possible later: share a pattern by link, bulk tools (copy a count to all counts, apply a swing feel), metronome on counts 1 and 3 only in 6/8.
+
+Updates: when a new version of the app takes over, the page reloads itself once (unless the person is editing, has unsaved changes
+or is playing, in which case it waits for the next visit). The version number in Help is read from sw.js.
