@@ -195,3 +195,16 @@ body.editing .cell.hit.empty::after, body.editing .scell .hit.empty::after { con
   #hitSeg { flex: 1 1 260px; }
   .swing-row { flex: 1 1 320px; }
 }
+
+/* tempo lives in the bottom bar next to Play */
+.eb-tempo { display: flex; align-items: center; gap: 12px; font-size: .85rem; color: var(--muted); }
+.eb-tempo span { white-space: nowrap; flex: none; min-width: 7.6em; }
+.eb-tempo input[type=range] { flex: 1 1 auto; min-width: 0; min-height: 32px; }
+@media (max-height: 520px) { .eb-tempo { flex: 1 1 220px; } }
+
+/* sound settings: tucked away until wanted */
+.sound { margin: 0 0 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.sound > summary { cursor: pointer; padding: 12px; min-height: 44px; font-weight: 600; list-style-position: inside; }
+.sound-in { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; padding: 0 12px 12px; }
+.sound-in .field input[type=range] { width: 100%; min-height: 32px; }
+.controls { margin-bottom: 12px; }

@@ -12,8 +12,10 @@ PURPOSE
 
 WHAT THE USER SEES
  header      orange band with the Sol Samba logo, "Sol-id", the tagline, and Help button
- controls    Tempo, Pattern, Instrument, Drum volume, Bim bom volume, Bim bom (which sound set, or None)
- bottom bar  pinned to the bottom of the screen: Play/Stop is always there; editing controls join it while editing
+ pattern     the Pattern dropdown comes first, then the bars, then Edit / New / Import / Download / Export,
+             then a closed "Sound" section: Instrument, Bim bom (sound set, or None), Drum volume, Bim bom volume
+ bottom bar  pinned to the bottom of the screen: Tempo slider above Play/Stop. While editing, the tempo row hides and the
+             editing controls join Play
  pattern     title, "2 bars - 4/4 - 32 hits", Edit / New pattern / Download buttons, then one block per bar
  each bar    rows:  labels / click (bim bom) / drum hits / swing (only if the pattern has swing)
  legend      ghost, normal, accent, bim, bom, and "early / late" arrows when swing is present

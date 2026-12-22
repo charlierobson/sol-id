@@ -21,42 +21,15 @@
 </div></header>
 
 <main>
-  <section class="controls" aria-label="Controls">
-    <div class="row">
-      <label class="field grow"><span>Tempo <output id="bpmOut">100</output> bpm</span>
-        <input type="range" id="bpm" min="60" max="140" value="100">
-      </label>
-      <label class="field wide"><span>Pattern</span>
-        <select id="patternSel"></select>
-      </label>
-      <label class="field"><span>Instrument</span>
-        <select id="instrSel"></select>
-      </label>
-    </div>
-    <div class="row">
-      <label class="field grow"><span>Drum volume</span>
-        <input type="range" id="drumVol" min="0" max="100" value="90">
-      </label>
-      <label class="field grow"><span>Bim bom volume</span>
-        <input type="range" id="metVol" min="0" max="100" value="60">
-      </label>
-      <label class="field"><span>Bim bom</span>
-        <select id="clickSel"></select>
-      </label>
-    </div>
+  <section class="controls" aria-label="Pattern choice">
+    <label class="field"><span>Pattern</span>
+      <select id="patternSel"></select>
+    </label>
   </section>
 
   <div id="errors" class="errors" role="alert" hidden></div>
 
   <section aria-label="Pattern">
-    <div class="pattern-actions">
-      <button id="editBtn" class="btn" type="button" disabled>Edit</button>
-      <button id="newBtn" class="btn" type="button">New pattern</button>
-      <label class="btn">Import<input type="file" id="file" accept=".json,application/json" hidden></label>
-      <button id="viewBtn" class="btn" type="button" disabled>Download</button>
-      <button id="exportAll" class="btn" type="button" hidden>Export all my patterns</button>
-    </div>
-    <p id="importMsg" class="muted" role="status" hidden></p>
     <div id="tools" class="tools" hidden>
       <label class="field grow"><span>Pattern name</span><input type="text" id="nameIn" maxlength="60" autocomplete="off"></label>
       <button id="saveMine" class="btn primary" type="button">Save to My patterns</button>
@@ -72,9 +45,29 @@
       <li><span class="mk bom"></span> bom</li>
       <li id="swingLegend" hidden>&larr; early &middot; late &rarr;</li>
     </ul>
+    <div class="pattern-actions">
+      <button id="editBtn" class="btn" type="button" disabled>Edit</button>
+      <button id="newBtn" class="btn" type="button">New pattern</button>
+      <label class="btn">Import<input type="file" id="file" accept=".json,application/json" hidden></label>
+      <button id="viewBtn" class="btn" type="button" disabled>Download</button>
+      <button id="exportAll" class="btn" type="button" hidden>Export all my patterns</button>
+    </div>
+    <p id="importMsg" class="muted" role="status" hidden></p>
+    <details class="sound" id="soundBox">
+      <summary>Sound</summary>
+      <div class="sound-in">
+        <label class="field"><span>Instrument</span><select id="instrSel"></select></label>
+        <label class="field"><span>Bim bom</span><select id="clickSel"></select></label>
+        <label class="field"><span>Drum volume</span><input type="range" id="drumVol" min="0" max="100" value="90"></label>
+        <label class="field"><span>Bim bom volume</span><input type="range" id="metVol" min="0" max="100" value="60"></label>
+      </div>
+    </details>
   </section>
 
   <div id="editbar" class="editbar">
+    <label class="eb-tempo" id="tempoRow"><span>Tempo <output id="bpmOut">100</output> bpm</span>
+      <input type="range" id="bpm" min="60" max="140" value="100" aria-label="Tempo">
+    </label>
     <div class="eb-row">
       <button id="play" class="btn primary big" type="button">&#9654; Play</button>
       <button id="undoBtn" class="btn eb-edit" type="button" disabled hidden>Undo</button>
@@ -132,10 +125,10 @@
     <h3>Playing a pattern</h3>
     <ul>
       <li>Pick a pattern from the <b>Pattern</b> list. Ones you have saved are under <b>My patterns</b>. <b>Import</b> adds patterns from a file someone has sent you.</li>
-      <li>Press <b>Play</b> at the bottom of the screen. It plays round and round until you press Stop. The <b>Tempo</b> slider sets the speed, from 60 to 140 beats a minute.</li>
+      <li>Press <b>Play</b> at the bottom of the screen. It plays round and round until you press Stop. The <b>Tempo</b> slider just above it sets the speed, from 60 to 140 beats a minute.</li>
       <li>The grid shows each bar with the count above it, for example 1 e and a. A small hollow circle is a <b>ghost</b> hit (soft), a solid circle is <b>normal</b>, and an orange diamond is an <b>accent</b> (strong).</li>
       <li>A hit that is played a little early or late sits slightly to the left or right of its line. The row underneath shows an arrow (&larr; early, &rarr; late) and how much.</li>
-      <li><b>Bim bom</b> is the steady count: bim, bom, bim, bom. <em>Deep (phone-friendly)</em> sounds low but can still be heard on a phone speaker. <em>Deep (laptop / speakers)</em> has more bass and needs speakers that can play it. <em>Click</em> is a short click, and <em>None</em> turns it off. <b>Drum volume</b> and <b>Bim bom volume</b> set the balance.</li>
+      <li><b>Bim bom</b> is the steady count: bim, bom, bim, bom. <em>Deep (phone-friendly)</em> sounds low but can still be heard on a phone speaker. <em>Deep (laptop / speakers)</em> has more bass and needs speakers that can play it. <em>Click</em> is a short click, and <em>None</em> turns it off. <b>Drum volume</b> and <b>Bim bom volume</b> set the balance. These are all under <b>Sound</b>, below the bars.</li>
     </ul>
     <h3>Changing a pattern on screen</h3>
     <p>Press <b>Edit</b> (or <b>New pattern</b> to start from an empty bar).</p>

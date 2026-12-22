@@ -490,6 +490,7 @@ function onSlotTap(step) {
 function updateEditUi() {
   document.body.classList.toggle('editing', editing);
   el.tools.hidden = !editing;
+  $('tempoRow').hidden = editing; // the bar is full while editing
   document.querySelectorAll('#editbar .eb-edit').forEach(e => { e.hidden = !editing; }); // the bar always shows Play; editing controls only while editing
   el.editBtn.textContent = editing ? 'Done' : 'Edit';
   el.editBtn.disabled = !pattern; el.viewBtn.disabled = !pattern;
