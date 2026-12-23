@@ -34,6 +34,7 @@
       <label class="field grow"><span>Pattern name</span><input type="text" id="nameIn" maxlength="60" autocomplete="off"></label>
       <label class="field"><span>Grid detail</span><select id="resSel"></select></label>
       <button id="saveMine" class="btn primary" type="button">Save to My patterns</button>
+      <button id="copyMine" class="btn" type="button" hidden>Save a copy</button>
       <button id="delMine" class="btn" type="button" aria-label="Delete this pattern from My patterns" hidden>Delete</button>
       <span id="saveMsg" class="muted" role="status"></span>
     </div>
@@ -136,7 +137,7 @@
       <li>Each bar has a <b>Duplicate</b> button, which adds a copy of that bar straight after it (up to 32 bars). Make bar 1 the way you like it, then press Duplicate as many times as you need. <b>Remove</b> takes a bar away.
       </li>
       <li>Press <b>Play</b> to hear your changes. You can keep editing while it plays. <b>Undo</b> and <b>Redo</b> step back and forward through your changes.</li>
-      <li>Type a name in the <b>Pattern name</b> box, then <b>Save to My patterns</b> keeps your version on this device (it is not shared with your other devices). <b>Delete</b> removes a saved pattern.</li>
+      <li>Type a name in the <b>Pattern name</b> box, then <b>Save to My patterns</b> keeps your version on this device (it is not shared with your other devices). <b>Save a copy</b> (for patterns you have already saved) keeps the original as it was and saves your changes as a new pattern. Two saved patterns can&rsquo;t share a name: if it&rsquo;s taken, the app adds (2), (3) and so on. <b>Delete</b> removes a saved pattern.</li>
       <li><b>Sharing:</b> press <b>Share / Import</b>. <b>Share this pattern</b> sends the pattern on screen, and <b>Share all my patterns</b> sends everything under My patterns as one file. Your band mates press <b>Import from a file</b> to add them. A pattern with the same name is replaced by the new one.</li>
       <li>On a narrow phone, each count gets its own row while you edit, so the spots are big enough to tap.</li>
     </ul>
@@ -145,7 +146,7 @@
     <ul>
       <li><b>Normal</b> is the usual 16 slots per bar in 4/4 (12 in 6/8), labelled 1 e and a.</li>
       <li><b>Fine, 32nds</b> doubles it, for fast repique runs.</li>
-      <li><b>Triplets</b> (48 per bar) fits both the 16ths and triplets. The triplet spots are marked <em>trip</em> and <em>let</em>.</li>
+      <li><b>Triplets</b> (48 per bar) fits both the 16ths and triplets. Only the 16th positions are named (1 e and a); the faint lines in between are the triplet spots.</li>
       <li>Switching to a finer grid keeps every hit where it is. Switching back only works if no hit would fall between two slots, and the app tells you if it can&rsquo;t.</li>
       <li>On a small screen, a count with many slots is split over two rows so each one stays easy to tap.</li>
     </ul>

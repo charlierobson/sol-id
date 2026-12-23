@@ -25,10 +25,8 @@ const baseRes = ts => GRIDS[ts].basePer * COUNTS;
 function slotLabel(ts, res, sub) {
   const per = res / COUNTS, g = GRIDS[ts], f = per / g.basePer;
   if (Number.isInteger(f) && sub % f === 0) return g.names[sub / f];
-  if (ts === '4/4' && per === 12) { if (sub === 4) return 'trip'; if (sub === 8) return 'let'; }
   return '';
 }
-const isTripLabel = s => s === 'trip' || s === 'let';
 
 /* ---------- pattern parsing / validation ---------- */
 // Current format: "bar.slot", both counted from 1; the slot counts across the whole bar.
@@ -104,7 +102,7 @@ const el = {
   patternSel: $('patternSel'), instrSel: $('instrSel'), drumVol: $('drumVol'), metVol: $('metVol'),
   clickSel: $('clickSel'), showClick: $('showClick'), grid: $('grid'), errors: $('errors'), file: $('file'),
   help: $('help'), helpBtn: $('helpBtn'),
-  editBtn: $('editBtn'), newBtn: $('newBtn'), tools: $('tools'), nameIn: $('nameIn'), saveMine: $('saveMine'), delMine: $('delMine'), saveMsg: $('saveMsg'),
+  editBtn: $('editBtn'), newBtn: $('newBtn'), tools: $('tools'), nameIn: $('nameIn'), saveMine: $('saveMine'), copyMine: $('copyMine'), delMine: $('delMine'), saveMsg: $('saveMsg'),
   editbar: $('editbar'), ebDone: $('ebDone'), undoBtn: $('undoBtn'), redoBtn: $('redoBtn'), selInfo: $('selInfo'), hitSeg: $('hitSeg'),
   swRange: $('swRange'), swMinus: $('swMinus'), swPlus: $('swPlus'), swZero: $('swZero'), swOut: $('swOut'),
   newDlg: $('newDlg'), newCreate: $('newCreate'), resSel: $('resSel'),
@@ -360,7 +358,6 @@ function barHead(b) {
 // One long strip per bar: labels / click / drums / swing
 function renderStrip(showSwing) {
   const ts = pattern.timesig, spb = pattern.res, per = spb / COUNTS;
-  const roomy = (el.grid.clientWidth - 60) / spb >= 26; // narrow slots cannot fit the triplet labels beside the 16th ones
   const instLabel = (sampleIndex.instruments[el.instrSel.value] || {}).label || 'Drum';
   for (let b = 0; b < pattern.bars; b++) {
     const bar = div('bar');
@@ -372,9 +369,7 @@ function renderStrip(showSwing) {
       const step = b * spb + s;
       const sub = s % per, count = Math.floor(s / per);
       const beat = sub === 0 ? ' beat' : '';
-      let text = sub === 0 ? String(count + 1) : slotLabel(ts, spb, sub);
-      if (isTripLabel(text) && !roomy) text = '';
-      const lbl = div('cell lbl' + beat + (isTripLabel(text) ? ' trip' : ''), text);
+      const lbl = div('cell lbl' + beat, sub === 0 ? String(count + 1) : slotLabel(ts, spb, sub));
       const clk = div('cell' + beat);
       if (sub === 0) {
         const mk = div('mk ' + (count % 2 === 0 ? 'bim' : 'bom'));
@@ -415,8 +410,7 @@ function renderStacked(rowsPerCount) {
           const step = b * spb + c * per + sub;
           const n = pattern.notes.get(step);
           const cell = div('scell' + (sub === 0 ? ' beat' : ''));
-          const text = sub === 0 ? String(c + 1) : slotLabel(ts, spb, sub);
-          const lbl = div('slbl' + (isTripLabel(text) ? ' trip' : ''), text);
+          const lbl = div('slbl', sub === 0 ? String(c + 1) : slotLabel(ts, spb, sub));
           const hit = div('hit' + (n ? '' : ' empty') + (step === selStep ? ' sel' : ''));
           makeEditable(hit, step);
           if (n) hit.appendChild(makeMarker(n));
@@ -631,6 +625,7 @@ function updateEditUi() {
   el.editBtn.textContent = editing ? 'Done' : 'Edit';
   el.editBtn.disabled = !pattern; el.shareOne.disabled = !pattern;
   el.delMine.hidden = source.kind !== 'mine';
+  el.copyMine.hidden = source.kind !== 'mine';
   if (!pattern || !editing) return;
   fillResOptions(el.resSel, pattern.timesig, pattern.res);
   const has = selStep >= 0, n = has ? pattern.notes.get(selStep) : null;
@@ -678,12 +673,24 @@ function flashSave(text, ms) {
   el.saveMsg.textContent = text;
   clearTimeout(flashSave.t); flashSave.t = setTimeout(() => { el.saveMsg.textContent = ''; }, ms || 3000);
 }
-function saveToMine() {
-  let title = pattern.title.trim() || 'My pattern';
-  if (source.kind === 'example' && title === loadedTitle) title += ' (my copy)';
-  pattern.title = title; el.nameIn.value = title; syncData();
+// Names in My patterns are unique, so Import (which replaces by name) is predictable. A taken name gets (2), (3)...
+function uniqueTitle(title, list, ownId) {
+  const taken = t => list.some(x => x.id !== ownId && x.title.trim().toLowerCase() === t.toLowerCase());
+  if (!taken(title)) return title;
+  const base = title.replace(/ \(\d+\)$/, '');
+  for (let n = 2; ; n++) { const t = `${base} (${n})`; if (!taken(t)) return t; }
+}
+// asCopy: keep the pattern in My patterns as it was and save what is on screen as a new entry
+function saveToMine(asCopy) {
+  const typed = pattern.title.trim() || 'My pattern';
+  let title = typed;
+  if (asCopy) title = typed.replace(/ \((copy|\d+)\)$/, '') + ' (copy)';
+  else if (source.kind === 'example' && typed === loadedTitle) title += ' (my copy)';
   const list = readMine();
-  const id = source.kind === 'mine' ? source.id : 'p' + Date.now().toString(36);
+  const id = asCopy || source.kind !== 'mine' ? 'p' + Date.now().toString(36) : source.id;
+  const wanted = title;
+  title = uniqueTitle(title, list, id);
+  pattern.title = title; el.nameIn.value = title; syncData();
   const rec = { id, title, data: structuredClone(currentData) };
   const i = list.findIndex(x => x.id === id);
   if (i >= 0) list[i] = rec; else list.push(rec);
@@ -693,7 +700,8 @@ function saveToMine() {
   }
   source = { kind: 'mine', id }; loadedTitle = title; dirty = false;
   showErrors([]); refreshPatternList(); updateEditUi();
-  flashSave('Saved to My patterns');
+  flashSave(title !== wanted ? `Saved as "${title}" (that name was already in use).`
+    : asCopy ? `Saved a copy as "${title}".` : 'Saved to My patterns', title !== wanted ? 5000 : 3000);
 }
 function deleteMine() {
   if (source.kind !== 'mine') return;
@@ -819,7 +827,8 @@ el.newBtn.addEventListener('click', () => el.newDlg.showModal());
 el.resSel.addEventListener('change', () => { if (pattern) setResolution(+el.resSel.value); });
 el.newCreate.addEventListener('click', createNewPattern);
 el.newDlg.addEventListener('click', e => { if (e.target === el.newDlg) el.newDlg.close(); });
-el.saveMine.addEventListener('click', saveToMine);
+el.saveMine.addEventListener('click', () => saveToMine(false));
+el.copyMine.addEventListener('click', () => saveToMine(true));
 el.delMine.addEventListener('click', deleteMine);
 el.nameIn.addEventListener('input', () => { if (!pattern) return; pattern.title = el.nameIn.value; updateTitleLabel(); syncData(); dirty = true; });
 

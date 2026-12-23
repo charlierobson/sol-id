@@ -28,8 +28,8 @@ TIME SIGNATURES AND GRID
    6/8   12 (normal, 3 per count: 1 and a)     24 (6 per count)          48 (12 per count)
  (the 6/8 labelling is how the band leader counts it)
  One pattern has one resolution. 32nds plus triplets together would need 96 slots, which is not offered.
- Labels: the usual names (e, and, a) sit over the slots they belong to; the other slots are unlabelled faint ticks.
-   4/4 at 48 also labels the 8th-triplet slots "trip" and "let" (italic, orange). 16th-triplet slots in between are unlabelled.
+ Labels: the usual names (1 e and a) sit over the slots they belong to; every other slot (the triplet spots at 48) is an unlabelled faint tick.
+ (Triplet labels such as "trip" / "let" were tried and dropped: they added nothing.)
  Every labelled slot highlights when playing.
  Changing resolution in the editor keeps each hit at the same moment in time. It is refused (with a plain message) if a hit
  would land between two slots; going 16 > 48 > 16 works, 32 <> 48 only for the hits that fall on shared positions. Undo covers it.
@@ -189,3 +189,10 @@ KNOWN LIMITS AND OPEN ITEMS
 
 Updates: when a new version of the app takes over, the page reloads itself once (unless the person is editing, has unsaved changes
 or is playing, in which case it waits for the next visit). The version number in Help is read from sw.js.
+
+SAVING (My patterns, kept on this device)
+ Save to My patterns   overwrites the entry the pattern came from; typing a new name first renames it in place.
+                       A built-in example, new pattern or imported file becomes a new entry (an unchanged example title gets "(my copy)").
+ Save a copy           only for patterns already in My patterns: keeps the original untouched and saves the screen as a new entry, "Name (copy)".
+ Names are unique within My patterns (case ignored). A taken name gets " (2)", " (3)"... and the message says so. Import replaces by name.
+ Delete                removes the entry. There is no separate Rename button.
