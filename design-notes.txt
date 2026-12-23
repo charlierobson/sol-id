@@ -12,11 +12,11 @@ PURPOSE
 
 WHAT THE USER SEES
  header      orange band with the Sol Samba logo, "Sol-id", the tagline, and Help button
- pattern     the Pattern dropdown comes first, then the bars, then Edit / New / Import / Download / Export,
+ pattern     the Pattern dropdown comes first, then the bars, then Edit / New pattern / Share-Import,
              then a closed "Sound" section: Instrument, Bim bom (sound set, or None), Drum volume, Bim bom volume
  bottom bar  pinned to the bottom of the screen: Tempo slider above Play/Stop. While editing, the tempo row hides and the
              editing controls join Play
- pattern     title, "2 bars - 4/4 - 32 hits", Edit / New pattern / Download buttons, then one block per bar
+ pattern     Edit / New pattern / Share-Import buttons, then one block per bar
  each bar    rows:  labels / click (bim bom) / drum hits / swing (only if the pattern has swing)
  legend      ghost, normal, accent, bim, bom, and "early / late" arrows when swing is present
 
@@ -140,9 +140,12 @@ EDITING PATTERNS
 SAVING AND LOADING PATTERNS
  My patterns        "Save to My patterns" keeps a copy on this device (browser storage). Saving again updates the same entry.
                     Editing a built-in example saves as a new "(my copy)". Delete removes one. Not shared between devices.
- Download           saves the pattern as a .json file (one hit per line). The file view also has a Copy button.
- Import             choose a .json file: one pattern, or a pack {"patterns":[...]}. Valid ones are added to My patterns (same title = replaced)
- Export all my patterns  (shown once something is saved) downloads every My pattern as one pack file, for the leader to share
+ Share / Import     opens a small window (title "Share and import"):
+   Share this pattern     phones (touch screens): the system share sheet, e.g. WhatsApp or email. Computers: saves a .json file.
+   Share all my patterns  (shown once something is saved) the same, for every My pattern as one pack file. The leader's way to hand out a set.
+   Import from a file     choose a .json file: one pattern, or a pack {"patterns":[...]}. Valid ones are added to My patterns (same title = replaced)
+ There is no separate file viewer or Copy button: people are not expected to read or hand-edit the JSON.
+ New pattern        asks only for the time signature; the name, grid detail and bars are changed while editing.
  Pattern dropdown   built-in examples, then a "My patterns" group, plus the current file / new pattern if not saved yet
  A pattern can also be edited in any text editor as a file, then loaded again.
  Help screen: playing a pattern (controls, how to read the grid, the bim bom sounds), on-screen editing, then the file format

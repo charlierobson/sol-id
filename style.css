@@ -120,10 +120,6 @@ code { background: var(--bg); padding: 1px 5px; border-radius: 4px; }
   .cell { height: 30px; }
 }
 
-.file-actions { margin: 0 0 12px; }
-.json-view { display: block; width: 100%; height: min(55vh, 420px); margin-top: 12px; padding: 10px; resize: vertical;
-  font: .8rem/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre; overflow: auto;
-  color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
 .btn:disabled { opacity: .5; cursor: default; }
 
 /* ---------- editing ---------- */
@@ -221,3 +217,6 @@ body.editing .cell.hit.empty::after, body.editing .scell .hit.empty::after { con
 .bar-head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px 4px; }
 .bar-head h3 { margin: 0; flex: 1 1 auto; }
 .bar-btn { flex: none; min-height: 44px; padding: 0 12px; font-size: .85rem; }
+
+.share-actions { display: grid; gap: 8px; margin-top: 12px; }
+.share-actions .btn { width: 100%; }

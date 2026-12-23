@@ -107,9 +107,8 @@ const el = {
   editBtn: $('editBtn'), newBtn: $('newBtn'), tools: $('tools'), nameIn: $('nameIn'), saveMine: $('saveMine'), delMine: $('delMine'), saveMsg: $('saveMsg'),
   editbar: $('editbar'), ebDone: $('ebDone'), undoBtn: $('undoBtn'), redoBtn: $('redoBtn'), selInfo: $('selInfo'), hitSeg: $('hitSeg'),
   swRange: $('swRange'), swMinus: $('swMinus'), swPlus: $('swPlus'), swZero: $('swZero'), swOut: $('swOut'),
-  newDlg: $('newDlg'), newName: $('newName'), newCreate: $('newCreate'), newRes: $('newRes'), resSel: $('resSel'),
-  view: $('view'), viewBtn: $('viewBtn'), viewText: $('viewText'), viewName: $('viewName'),
-  copyBtn: $('copyBtn'), dlBtn: $('dlBtn'), viewMsg: $('viewMsg'),
+  newDlg: $('newDlg'), newCreate: $('newCreate'), resSel: $('resSel'),
+  shareBtn: $('shareBtn'), shareDlg: $('shareDlg'), shareOne: $('shareOne'),
 };
 let sampleIndex = null;
 let pattern = null;
@@ -488,24 +487,25 @@ function downloadName() {
   const base = currentName.replace(/\.json$/i, '').replace(/[^\w.-]+/g, '-') || 'pattern';
   return base + '.json';
 }
-function downloadPattern() {
-  const blob = new Blob([formatPattern(currentData)], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
+// Phones: hand the file to the system share sheet (WhatsApp, email...). Computers: save it as a download.
+async function sendFile(text, name, title) {
+  const file = new File([text], name, { type: 'application/json' });
+  const touch = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+  if (touch && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title }); return true; }
+    catch (e) { if (e && e.name === 'AbortError') return false; /* otherwise fall back to a download */ }
+  }
+  const url = URL.createObjectURL(file);
   const a = document.createElement('a');
-  a.href = url; a.download = downloadName();
+  a.href = url; a.download = name;
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  dirty = false;
+  say(`Saved as ${name}. Look in your Downloads folder.`);
+  return true;
 }
-function flashMsg(text) {
-  el.viewMsg.textContent = text;
-  setTimeout(() => { el.viewMsg.textContent = ''; }, 2500);
-}
-async function copyPattern() {
-  const text = formatPattern(currentData);
-  try { await navigator.clipboard.writeText(text); flashMsg('Copied'); return; } catch (e) { /* fall through */ }
-  el.viewText.focus(); el.viewText.select(); // fallback: user can copy manually
-  flashMsg('Select all and copy it yourself (Ctrl or Cmd + C)');
+async function sharePattern() {
+  el.shareDlg.close();
+  if (pattern && await sendFile(formatPattern(currentData), downloadName(), pattern.title || 'Sol-id pattern')) dirty = false;
 }
 
 /* ---------- editing ---------- */
@@ -629,7 +629,7 @@ function updateEditUi() {
   $('tempoRow').hidden = editing; // the bar is full while editing
   document.querySelectorAll('#editbar .eb-edit').forEach(e => { e.hidden = !editing; }); // the bar always shows Play; editing controls only while editing
   el.editBtn.textContent = editing ? 'Done' : 'Edit';
-  el.editBtn.disabled = !pattern; el.viewBtn.disabled = !pattern;
+  el.editBtn.disabled = !pattern; el.shareOne.disabled = !pattern;
   el.delMine.hidden = source.kind !== 'mine';
   if (!pattern || !editing) return;
   fillResOptions(el.resSel, pattern.timesig, pattern.res);
@@ -688,7 +688,7 @@ function saveToMine() {
   const i = list.findIndex(x => x.id === id);
   if (i >= 0) list[i] = rec; else list.push(rec);
   if (!store.set('mine', JSON.stringify(list))) {
-    showErrors(['Your browser would not let us save on this device. Use Download to keep a copy instead.']);
+    showErrors(['Your browser would not let us save on this device. Use Share to keep a copy instead.']);
     return;
   }
   source = { kind: 'mine', id }; loadedTitle = title; dirty = false;
@@ -707,10 +707,10 @@ function deleteMine() {
 function createNewPattern() {
   if (!confirmDiscard()) return;
   const ts = (document.querySelector('input[name="newTs"]:checked') || {}).value || '4/4';
-  const name = el.newName.value.trim() || 'My pattern';
+  const name = 'My pattern';
   const inst = (sampleIndex.instruments[el.instrSel.value] || {}).label || 'Caixa';
   el.newDlg.close();
-  const res = +el.newRes.value || baseRes(ts);
+  const res = baseRes(ts);
   if (loadPatternData({ title: name, timesig: ts, bars: 1, resolution: res, instrument: inst, notes: [] }, fileSlug(name), { kind: 'new' })) enterEdit();
 }
 
@@ -749,35 +749,25 @@ async function showVersion() {
   } catch (e) { /* no version shown */ }
 }
 el.helpBtn.addEventListener('click', () => { showVersion(); el.help.showModal(); });
-el.viewBtn.addEventListener('click', () => {
-  if (!currentData) return;
-  el.viewName.textContent = downloadName();
-  el.viewText.value = formatPattern(currentData);
-  el.viewMsg.textContent = '';
-  el.view.showModal();
-});
-el.copyBtn.addEventListener('click', copyPattern);
-el.dlBtn.addEventListener('click', downloadPattern);
-el.view.addEventListener('click', e => { if (e.target === el.view) el.view.close(); });
+el.shareBtn.addEventListener('click', () => el.shareDlg.showModal());
+el.shareOne.addEventListener('click', sharePattern);
+el.shareDlg.addEventListener('click', e => { if (e.target === el.shareDlg) el.shareDlg.close(); });
 el.help.addEventListener('click', e => { if (e.target === el.help) el.help.close(); });
 
 function say(text) {
   const m = $('importMsg'); m.textContent = text; m.hidden = !text;
   clearTimeout(say.t); if (text) say.t = setTimeout(() => say(''), 6000);
 }
-function exportAll() {
+async function exportAll() {
   const mine = readMine(); if (!mine.length) return;
+  el.shareDlg.close();
   const pack = { patterns: mine.map(m => ({ ...m.data, title: m.title })) };
-  const blob = new Blob([JSON.stringify(pack, null, 1) + '\n'], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a'); a.href = url; a.download = 'sol-id-my-patterns.json';
-  document.body.appendChild(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-  say(`Saved ${mine.length} pattern${mine.length === 1 ? '' : 's'} to a file.`);
+  await sendFile(JSON.stringify(pack, null, 1) + '\n', 'sol-id-my-patterns.json', 'My Sol-id patterns');
 }
 // A file can hold one pattern, or a list of them under "patterns". Everything good is added to My patterns.
 el.file.addEventListener('change', async () => {
   const f = el.file.files[0]; el.file.value = '';
+  el.shareDlg.close();
   if (!f || !confirmDiscard()) return;
   let data;
   try { data = JSON.parse(await f.text()); }
@@ -825,9 +815,7 @@ el.editBtn.addEventListener('click', () => (editing ? exitEdit() : enterEdit()))
 el.ebDone.addEventListener('click', exitEdit);
 el.undoBtn.addEventListener('click', undo);
 el.redoBtn.addEventListener('click', redo);
-const newTs = () => (document.querySelector('input[name="newTs"]:checked') || {}).value || '4/4';
-el.newBtn.addEventListener('click', () => { el.newName.value = 'My pattern'; fillResOptions(el.newRes, newTs()); el.newDlg.showModal(); });
-document.querySelectorAll('input[name="newTs"]').forEach(r => r.addEventListener('change', () => fillResOptions(el.newRes, newTs())));
+el.newBtn.addEventListener('click', () => el.newDlg.showModal());
 el.resSel.addEventListener('change', () => { if (pattern) setResolution(+el.resSel.value); });
 el.newCreate.addEventListener('click', createNewPattern);
 el.newDlg.addEventListener('click', e => { if (e.target === el.newDlg) el.newDlg.close(); });
