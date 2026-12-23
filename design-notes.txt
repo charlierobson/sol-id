@@ -1,24 +1,35 @@
 SOL-ID  -  design spec
 "Get your samba timing solid"
-Last updated 22 Dec 2026. (The original, shorter notes are in the first git commit.)
+Last updated 23 Dec 2026 (release candidate 2, cache version 50). The original, shorter notes are in the first git commit.
 
 
 PURPOSE
- A web app for Sol Samba to show and play drum patterns as a training aid, starting with the caixa (samba snare).
+ A web app for Sol Samba to show, play and edit drum patterns as a training aid, starting with the caixa (samba snare).
  Users are mostly non-technical band members, so all on-screen wording is plain language.
  Works on phone, tablet and laptop. Installable (PWA) and works offline.
- Patterns can be created and edited on screen (tap to add hits, set type and swing), kept on the device, or downloaded as a file.
+ The leader can build patterns on screen and send them to the band; everyone can keep their own versions.
 
 
-WHAT THE USER SEES
- header      orange band with the Sol Samba logo, "Sol-id", the tagline, and Help button
- pattern     the Pattern dropdown comes first, then the bars, then Edit / New pattern / Share-Import,
-             then a closed "Sound" section: Instrument, Bim bom (sound set, or None), Drum volume, Bim bom volume
- bottom bar  pinned to the bottom of the screen: Tempo slider above Play/Stop. While editing, the tempo row hides and the
-             editing controls join Play
- pattern     Edit / New pattern / Share-Import buttons, then one block per bar
- each bar    rows:  labels / click (bim bom) / drum hits / swing (only if the pattern has swing)
- legend      ghost, normal, accent, bim, bom, and "early / late" arrows when swing is present
+WHAT THE USER SEES  (top to bottom)
+ header       orange band with the Sol Samba logo, "Sol-id", the tagline, and a Help button
+ pattern      the Pattern dropdown: built-in examples, a "My patterns" group, and the current file / new pattern if not saved yet
+ (editing)    only while editing: Pattern name, Grid detail, Save to My patterns, Save a copy, Delete, and a short status message
+ the bars     one block per bar (see EACH BAR), then a legend: ghost, normal, accent, early/late arrows when swing is present
+              (bim and bom appear in the legend only when the bim bom row is shown)
+ actions      Edit, New pattern, Share / Import
+ Sound        a closed section: Instrument, Bim bom (sound set, or None), Drum volume, Bim bom volume,
+              and a tick box "Show the bim bom row in the grid" (off by default)
+ bottom bar   pinned to the bottom of the screen: Tempo slider above Play/Stop. While editing, the tempo row hides and the
+              editing controls join Play (see EDITING)
+ Help         playing a pattern, grid detail, on-screen editing, saving and sharing, the file format field by field,
+              and the version number at the bottom
+
+ Order rationale: the pattern and the bars are what people look at; tempo is changed rarely but wants to be near Play; the
+ sound settings are set once, so they are tucked away.
+
+ EACH BAR
+  rows: labels / bim bom (only if ticked under Sound) / drum hits / swing (only if the pattern has swing or while editing)
+  bar heading: "Bar n", plus Duplicate and Remove while editing
 
 
 TIME SIGNATURES AND GRID
@@ -28,23 +39,25 @@ TIME SIGNATURES AND GRID
    6/8   12 (normal, 3 per count: 1 and a)     24 (6 per count)          48 (12 per count)
  (the 6/8 labelling is how the band leader counts it)
  One pattern has one resolution. 32nds plus triplets together would need 96 slots, which is not offered.
- Labels: the usual names (1 e and a) sit over the slots they belong to; every other slot (the triplet spots at 48) is an unlabelled faint tick.
- (Triplet labels such as "trip" / "let" were tried and dropped: they added nothing.)
- Every labelled slot highlights when playing.
- Changing resolution in the editor keeps each hit at the same moment in time. It is refused (with a plain message) if a hit
- would land between two slots; going 16 > 48 > 16 works, 32 <> 48 only for the hits that fall on shared positions. Undo covers it.
- Layout: a bar is one strip when every slot is wide enough (editing: 40 px to tap; viewing: 14 px). Otherwise each count gets its
- own row, and a count with many slots is split over 2, 3 or more rows so slots stay at least that wide (stacked, "fine" layout).
+ Labels: the usual names (1 e and a) sit over the slots they belong to; every other slot (the triplet spots at 48) is an
+ unlabelled faint tick. (Triplet labels such as "trip" / "let" were tried and dropped: they added nothing.)
+ Every slot highlights when playing.
+ Changing resolution (Grid detail, while editing) keeps each hit at the same moment in time. It is refused, with a plain
+ message, if a hit would land between two slots. 16 > 32 > 48 and back to 16 work; 32 <> 48 only for hits on shared positions.
+ Undo covers it. The time signature is fixed when a pattern is created.
+ Layout: a bar is one strip when every slot is wide enough (editing: 40 px so it can be tapped; viewing: 14 px). Otherwise each
+ count gets its own row ("stacked"), and a count with many slots is split over 2, 3 or more rows so slots stay at least that wide.
+ The choice depends on measured width, not on the device, and re-evaluates when the window is resized or rotated.
 
 
-PATTERN FILE  (json, uploadable, shown in the Help screen)
- Written by the app. People are not expected to hand-write it, so positions are plain slot numbers (no mnemonics).
+PATTERN FILE  (json; written by the app, shown in the Help screen)
+ People are not expected to hand-write it, so positions are plain slot numbers (no mnemonics).
  top level
   title        optional
   timesig      "4/4" or "6/8"
   bars         whole number 1-32
   resolution   slots per bar: 4/4 16, 32 or 48. 6/8 12, 24 or 48
-  instrument   sample set name, e.g. "Caixa". Default only: user can switch on screen
+  instrument   sample set name, e.g. "Caixa". Default only: the user can switch on screen
   notes        list of hits
  each note
   at           "bar.slot": bar number, a dot, then the slot counted from 1 across the whole bar. "2.7" = bar 2, slot 7
@@ -54,7 +67,8 @@ PATTERN FILE  (json, uploadable, shown in the Help screen)
                 whatever the resolution, so the same number sounds the same everywhere (see SWING)
  one hit per slot. Slots left out are rests.
  Older files have no "resolution" and name positions like "1.1e", "2.3and", "2.#7". They still load, and are written back in the
- current format on save/download. Bad files give plain-language errors naming the note.
+ current format when saved or shared. Bad files give plain-language errors naming the note.
+ A "pack" file {"patterns": [ ...patterns... ]} holds several patterns (used for sharing a whole set).
 
 
 SOUNDS
@@ -66,22 +80,23 @@ SOUNDS
   The caixa placeholder was tuned towards a deeper snare body with slightly shorter ring.
  Bim bom (the click lane)
   A click on every count in both time signatures, alternating bim, bom, bim, bom. Bim is slightly higher, bom the lowest.
-  Three sound sets (choice is remembered):
+  Sound sets (the choice is remembered; a first visit always starts on the phone-friendly one):
    Deep (phone-friendly)    DEFAULT. 808-style low notes with added upper harmonics so the pitch is still heard on small speakers
    Deep (laptop / speakers) pure 808-style sines, louder and ringing a little longer. Needs speakers that can play bass
    Click                    short woodblock-style click
-   None                     no click at all (replaces the old Mute checkbox)
+   None                     no click at all (the bim bom volume slider greys out)
   Reason: phone speakers cannot reproduce deep bass; harmonics let the ear "fill in" the low note.
-  Alternative considered for 6/8: click on counts 1 and 3 only (not done).
+  Alternatives not done: a click on counts 1 and 3 only in 6/8; different bim bom patterns (the leader may want these later).
 
 
 PLAYBACK
- Web Audio, scheduled slightly ahead so timing stays tight. Must start from a tap (iOS rule).
+ Web Audio, scheduled slightly ahead (25 ms timer, 0.12 s lookahead) so timing stays tight. Must start from a tap (iOS rule).
  Tempo 60-140 bpm, default 100.
  Always loops until Stop is pressed (there is no loop switch and no count-in: neither was useful).
- Separate drum and bim bom volume. Choosing None in the Bim bom list silences the click (the volume slider greys out).
- The playing slot highlights in every row and the page scrolls to keep the current bar in view (not while editing, so the page never moves under the person's finger).
- Settings are remembered on the device (tempo, volumes, bim bom sound including None).
+ Separate drum and bim bom volume.
+ The playing slot highlights in every row and the page scrolls to keep the current bar in view (not while editing, so the page
+ never moves under the person's finger).
+ Settings remembered on the device: tempo, volumes, bim bom sound including None, whether the bim bom row is shown.
 
 
 SWING
@@ -98,7 +113,7 @@ SWING
  Assumptions to check by ear: offsets scale with tempo (same percent of a slot), and one accent level is enough
  (in the recording the 4th note is about 5 dB softer than the 1).
  On screen
-  the marker sits left or right of its slot by the true amount
+  the marker sits left or right of its slot by the true amount (scaled for finer grids, whose slots are narrower)
   a faint guide line runs through the middle of every slot so early/late reads clearly
   a Swing row under the drums shows an arrow (left = early, right = late) and the number
   on very narrow screens (under about 420 px) the number is dropped and only the arrow shows; tapping a swing cell gives the wording
@@ -109,55 +124,62 @@ DISPLAY
   ghost   small hollow circle
   normal  solid circle
   accent  large orange diamond
- Bim bom lane: bim = filled square, bom = hollow square. Hidden by default; a tick box under Sound shows it (remembered).
+ Bim bom lane: bim = filled square, bom = hollow square. Hidden by default; the tick box under Sound shows it.
  Look and feel taken from solsamba.co.uk: orange #FF6E00 (darker #E66406 for fills on white), black, white, charcoal #333.
  Black text on orange (white on orange fails contrast). Light and dark mode follow the device.
  Sliders are custom-styled so they look the same in every browser.
  Layout is responsive from 320 px wide up; no sideways scrolling. Touch targets at least 44 px.
 
 
-EDITING PATTERNS
- Edit            switches the grid into edit mode (button becomes Done). New pattern starts an empty bar (name + 4/4 or 6/8).
- Patterns are normally one bar that repeats. Existing multi-bar patterns can still be edited bar by bar.
+EDITING
+ Edit             switches the grid into edit mode (the button becomes Done).
+ New pattern      asks only for the time signature, then starts one empty bar in edit mode. The name ("My pattern"), grid detail and
+                  number of bars are changed while editing.
  In edit mode
   tap an empty spot        adds a ghost hit (and plays it)
   tap a hit                selects it (outlined)
   tap the selected hit     cycles ghost > normal > accent > none
-  bottom bar               Play is always there; while editing it also has Undo, Redo, Done; Rest / Ghost / Normal / Accent buttons for the selected hit;
-                           early/late slider with - and + and a Reset to on-time
-  every change is heard    taps play the hit; Play loops the bar and picks up edits while it runs
-  Duplicate / Remove       on each bar's heading while editing. Duplicate inserts a copy straight after that bar (max 32 bars, later bars
-                           move along). Remove deletes the bar (asks first if it has hits). There is no separate bar count control.
-  Undo / Redo              up to 100 steps; dragging the swing slider counts as one step
- Layout while editing depends on how wide a slot would be, not on the device:
-  slots under about 40 px wide (phone held upright)  ->  STACKED: one count per row, slots about 75 px (4/4) or 100 px (6/8) wide
-  otherwise (landscape phone, tablet, laptop)        ->  the normal strip, with taller 48 px tap targets
-  rotating the device switches layout without losing the pattern or the selection
+  bottom bar               Play is always there; while editing it also has Undo, Redo, Done; Rest / Ghost / Normal / Accent
+                           buttons for the selected hit; an early/late slider with - and + and a Reset to on-time
+  every change is heard    taps play the hit; Play loops the pattern and picks up edits while it runs
+  Duplicate / Remove       on each bar's heading. Duplicate inserts a copy straight after that bar (max 32 bars; later bars move
+                           along), so a pattern is built by making bar 1 and duplicating it. Remove deletes the bar (asks first if
+                           it has hits). There is no separate bar-count control and no per-count copy tool.
+  Grid detail              the resolution (see TIME SIGNATURES AND GRID)
+  Undo / Redo              up to 100 steps; dragging the swing slider counts as one step; covers hits, swing, grid detail, duplicate, remove
  Landscape: the bottom bar condenses into fewer, shorter rows so a whole bar stays visible above it.
  Keyboard: slots are focusable; Enter or Space does the same as a tap.
- Leaving with unsaved changes (switching pattern, loading a file, new pattern, closing the page) asks first.
-
-SAVING AND LOADING PATTERNS
- My patterns        "Save to My patterns" keeps a copy on this device (browser storage). Saving again updates the same entry.
-                    Editing a built-in example saves as a new "(my copy)". Delete removes one. Not shared between devices.
- Share / Import     opens a small window (title "Share and import"):
-   Share this pattern     phones (touch screens): the system share sheet, e.g. WhatsApp or email. Computers: saves a .json file.
-   Share all my patterns  (shown once something is saved) the same, for every My pattern as one pack file. The leader's way to hand out a set.
-   Import from a file     choose a .json file: one pattern, or a pack {"patterns":[...]}. Valid ones are added to My patterns (same title = replaced)
- There is no separate file viewer or Copy button: people are not expected to read or hand-edit the JSON.
- New pattern        asks only for the time signature; the name, grid detail and bars are changed while editing.
- Pattern dropdown   built-in examples, then a "My patterns" group, plus the current file / new pattern if not saved yet
- A pattern can also be edited in any text editor as a file, then loaded again.
- Help screen: playing a pattern (controls, how to read the grid, the bim bom sounds), on-screen editing, then the file format
- field by field in plain words with a working example.
+ Leaving with unsaved changes (switching pattern, importing, new pattern, closing the page) asks first.
+ While editing, the page is not scrolled by playback, and rebuilding the grid keeps the scroll position.
 
 
-BUILT-IN EXAMPLE PATTERNS
+SAVING, SHARING AND LOADING
+ My patterns  kept on this device (browser storage). Not shared between devices.
+  Save to My patterns   overwrites the entry the pattern came from; typing a new name first renames it in place.
+                        A built-in example, a new pattern or an imported file becomes a new entry (an unchanged example title
+                        gets "(my copy)").
+  Save a copy           only for patterns already in My patterns: keeps the original untouched and saves what is on screen as a
+                        new entry, "Name (copy)".
+  Names are unique within My patterns (case ignored). A taken name gets " (2)", " (3)"... and the message says so.
+  Delete                removes the entry. There is no separate Rename button.
+ Share / Import  opens a small window ("Share and import"):
+  Share this pattern     phones (touch screens): the system share sheet, e.g. WhatsApp or email. Computers: saves a .json file.
+  Share all my patterns  (shown once something is saved) the same, with every My pattern in one pack file. The leader's way to
+                         hand out a set.
+  Import from a file     one pattern or a pack. Every valid pattern is added to My patterns; one with the same name is replaced.
+                         A message says how many were added, replaced or skipped.
+ There is no file viewer or Copy button: people are not expected to read or hand-edit the JSON.
+ Updates: when a new version of the app takes over, the page reloads itself once (unless the person is editing, has unsaved
+ changes or is playing, in which case it waits for the next visit). The version number in Help is read from sw.js.
+
+
+BUILT-IN EXAMPLE PATTERNS  (generated by tools/make_assets.py, in the current file format)
  Caixa 4/4 - 16ths, accents on 1 and 3
  Caixa 6/8 - triplet count, accents on 1 and 3     (small swing on the "a" slots)
  Caixa 4/4 - accents on the "and"
  Caixa 6/8 - accents on the "and"
  Caixa 4/4 - samba swing 16ths                     (from the measured recording)
+ There is no 32nd or triplet example yet; the leader is expected to supply real ones.
 
 
 PLATFORM AND HOSTING
@@ -165,6 +187,7 @@ PLATFORM AND HOSTING
  PWA: manifest, icons (made from the Sol Samba logo), service worker with offline cache.
  Update rule: bump VERSION in sw.js whenever app files change, or installed copies keep the old version.
  Hosted from GitHub: https://github.com/charlierobson/sol-id  (Pages: https://charlierobson.github.io/sol-id/)
+ Git tags mark milestones: v1-play-only (play only), editing, sharing, RC1, RC2.
  To run locally: python3 -m http.server 8000 in the project folder.
  Store apps (Android/iOS) are a later option by wrapping the same code with Capacitor; a PWA is enough for now.
 
@@ -172,27 +195,18 @@ PLATFORM AND HOSTING
 NAME
  Sol-id: "solid" with Sol in it, meaning steady timing. Tagline "Get your samba timing solid".
  Considered: Sol-Fa (solfege, a nice ear-training pun but many would not get it), Sol School, Sol-dier, Sol-o Practice.
- Availability as an app/domain name has not been checked.
+ Not commercial, so no trademark concern.
 
 
 KNOWN LIMITS AND OPEN ITEMS
- Not yet tested by ear (audio and swing feel) or on real phones; only checked in a headless browser.
- Placeholder samples need replacing with real recordings; the logo is only 150 px so the large app icon is soft.
- Only one instrument. Other samba instruments (surdo, tamborim, repinique) would be new sample sets.
+ Never listened to or tried on a real phone: audio, swing feel, the phone share sheet and the iPhone SE layout have only been
+ checked in a headless browser. The leader's wife is going to try it on an iPhone SE.
+ Placeholder samples need replacing with real recordings (the owner may source them); the logo is only 150 px so the large
+ app icon is soft.
+ Only one instrument. The leader also wants repique and surdo patterns, which would be new sample sets.
  A second accent level (heavy vs medium) is a possible addition.
- Editing is new and has only been tested in a headless browser, not by hand on real devices.
- Editing limits: time signature is fixed when a pattern is created, no add/remove bar buttons, no copy-bar or
- "apply this feel to every count" tools, My patterns live only on one device (no share-by-link yet).
- The "Click" row label and the legend still say click; the sound-set dropdown is now called "Bim bom".
- On a phone the tagline pushes the header buttons onto a second row.
- Possible later: share a pattern by link, bulk tools (copy a count to all counts, apply a swing feel), metronome on counts 1 and 3 only in 6/8.
-
-Updates: when a new version of the app takes over, the page reloads itself once (unless the person is editing, has unsaved changes
-or is playing, in which case it waits for the next visit). The version number in Help is read from sw.js.
-
-SAVING (My patterns, kept on this device)
- Save to My patterns   overwrites the entry the pattern came from; typing a new name first renames it in place.
-                       A built-in example, new pattern or imported file becomes a new entry (an unchanged example title gets "(my copy)").
- Save a copy           only for patterns already in My patterns: keeps the original untouched and saves the screen as a new entry, "Name (copy)".
- Names are unique within My patterns (case ignored). A taken name gets " (2)", " (3)"... and the message says so. Import replaces by name.
- Delete                removes the entry. There is no separate Rename button.
+ One resolution per pattern (no 96-slot grid); the time signature cannot be changed after a pattern is created.
+ My patterns live only on one device; sharing is by file (no share-by-link).
+ A copy of a copy is named "Name (copy) (2)", which is a little clumsy.
+ On a phone, a Share / Import button can wrap onto its own row at 320 px.
+ Possible later: different bim bom patterns, share by link, "apply this feel to every count" tool, a 6/8 click on counts 1 and 3 only.
