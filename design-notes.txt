@@ -126,6 +126,8 @@ EDITING PATTERNS
   bottom bar               Play is always there; while editing it also has Undo, Redo, Done; Rest / Ghost / Normal / Accent buttons for the selected hit;
                            early/late slider with - and + and a Reset to on-time
   every change is heard    taps play the hit; Play loops the bar and picks up edits while it runs
+  Duplicate / Remove       on each bar's heading while editing. Duplicate inserts a copy straight after that bar (max 32 bars, later bars
+                           move along). Remove deletes the bar (asks first if it has hits). There is no separate bar count control.
   Undo / Redo              up to 100 steps; dragging the swing slider counts as one step
  Layout while editing depends on how wide a slot would be, not on the device:
   slots under about 40 px wide (phone held upright)  ->  STACKED: one count per row, slots about 75 px (4/4) or 100 px (6/8) wide

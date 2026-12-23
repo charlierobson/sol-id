@@ -147,7 +147,7 @@ body.editing .cell.hit.empty::after, body.editing .scell .hit.empty::after { con
 
 /* stacked layout: one count per row, big slots (narrow screens while editing) */
 .bar.stacked .count-row { display: grid; grid-template-columns: 2.6rem repeat(var(--per), minmax(0, 1fr)); align-items: stretch; border-top: 1px solid var(--line); }
-.bar.stacked h3 + .count-row { border-top: 0; }
+.bar.stacked .bar-head + .count-row { border-top: 0; }
 .cgut { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; }
 .cnum { font-weight: 700; font-size: 1.15rem; line-height: 1; }
 .cgut .mk { width: 16px; height: 16px; }
@@ -216,3 +216,8 @@ body.editing .cell.hit.empty::after, body.editing .scell .hit.empty::after { con
 .bar.stacked.fine .scell { grid-template-rows: 20px 56px 18px; }
 .tools .field select { width: auto; min-width: 0; max-width: 100%; }
 .editbar .btn { white-space: nowrap; }
+
+/* bar heading with Duplicate / Remove while editing */
+.bar-head { display: flex; align-items: center; gap: 8px; margin: 0 0 4px 4px; }
+.bar-head h3 { margin: 0; flex: 1 1 auto; }
+.bar-btn { flex: none; min-height: 44px; padding: 0 12px; font-size: .85rem; }

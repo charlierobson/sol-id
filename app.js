@@ -13,6 +13,7 @@ const RES_NAMES = {
   '6/8': { 12: 'Normal (12 per bar)', 24: 'Fine (24 per bar)', 48: 'Extra fine (48 per bar)' },
 };
 const COUNTS = 4;
+const MAX_BARS = 32;
 // Swing is -10..10. Each whole step moves a hit by this % of a standard slot (4/4: a 16th note; 6/8: a third of a count),
 // whatever the resolution, so the same number sounds the same at every resolution.
 // Chosen from a measured samba recording, where the 4th 16th sits about 22% of a slot early.
@@ -69,7 +70,7 @@ function validatePattern(d) {
   const ts = d.timesig;
   if (!GRIDS[ts]) errors.push('"timesig" should be "4/4" or "6/8".');
   const bars = d.bars;
-  if (!Number.isInteger(bars) || bars < 1 || bars > 32) errors.push('"bars" should be a whole number from 1 to 32.');
+  if (!Number.isInteger(bars) || bars < 1 || bars > MAX_BARS) errors.push(`"bars" should be a whole number from 1 to ${MAX_BARS}.`);
   if (d.instrument != null && typeof d.instrument !== 'string') errors.push('"instrument" should be a name in quotes, such as "Caixa".');
   if (!Array.isArray(d.notes)) errors.push('"notes" should be a list of hits.');
   const legacy = d.resolution == null;
@@ -337,6 +338,26 @@ function render() {
   if (tp.playing && tp.current >= 0 && cellsByStep[tp.current]) cellsByStep[tp.current].forEach(c => c.classList.add('on'));
 }
 
+// Bar heading. While editing it carries Duplicate and Remove for that bar.
+function barHead(b) {
+  const head = div('bar-head');
+  const h = document.createElement('h3'); h.textContent = `Bar ${b + 1}`; head.appendChild(h);
+  if (editing) {
+    const dup = document.createElement('button');
+    dup.type = 'button'; dup.className = 'btn bar-btn'; dup.textContent = 'Duplicate'; dup.dataset.barAct = 'dup'; dup.dataset.bar = b;
+    dup.setAttribute('aria-label', `Duplicate bar ${b + 1}`);
+    if (pattern.bars >= MAX_BARS) { dup.disabled = true; dup.title = `A pattern can have up to ${MAX_BARS} bars`; }
+    head.appendChild(dup);
+    if (pattern.bars > 1) {
+      const rm = document.createElement('button');
+      rm.type = 'button'; rm.className = 'btn bar-btn'; rm.textContent = 'Remove'; rm.dataset.barAct = 'rm'; rm.dataset.bar = b;
+      rm.setAttribute('aria-label', `Remove bar ${b + 1}`);
+      head.appendChild(rm);
+    }
+  }
+  return head;
+}
+
 // One long strip per bar: labels / click / drums / swing
 function renderStrip(showSwing) {
   const ts = pattern.timesig, spb = pattern.res, per = spb / COUNTS;
@@ -344,7 +365,7 @@ function renderStrip(showSwing) {
   const instLabel = (sampleIndex.instruments[el.instrSel.value] || {}).label || 'Drum';
   for (let b = 0; b < pattern.bars; b++) {
     const bar = div('bar');
-    const h = document.createElement('h3'); h.textContent = `Bar ${b + 1}`; bar.appendChild(h);
+    bar.appendChild(barHead(b));
     const grid = div('bar-grid'); grid.style.setProperty('--cols', spb);
     const showClick = el.showClick.checked;
     const rows = { lbl: [div('gut', '')], click: [div('gut wrap', 'Bim bom')], hit: [div('gut', instLabel)], sw: [div('gut', 'Swing')] };
@@ -379,7 +400,7 @@ function renderStacked(rowsPerCount) {
   const ts = pattern.timesig, spb = pattern.res, per = spb / COUNTS, subPer = per / rowsPerCount;
   for (let b = 0; b < pattern.bars; b++) {
     const bar = div('bar stacked' + (rowsPerCount > 1 ? ' fine' : ''));
-    const h = document.createElement('h3'); h.textContent = `Bar ${b + 1}`; bar.appendChild(h);
+    bar.appendChild(barHead(b));
     for (let c = 0; c < COUNTS; c++) {
       for (let rr = 0; rr < rowsPerCount; rr++) {
         const row = div('count-row' + (rr ? ' cont' : '')); row.style.setProperty('--per', subPer);
@@ -508,11 +529,11 @@ function toData(p) {
 // rebuild the saved/downloadable pattern from what is on screen
 function syncData() { currentData = toData(pattern); }
 
-const snap = () => JSON.stringify({ res: pattern.res, notes: [...pattern.notes.entries()] });
+const snap = () => JSON.stringify({ res: pattern.res, bars: pattern.bars, notes: [...pattern.notes.entries()] });
 function restoreSnap(s) {
   const o = JSON.parse(s);
-  if (o.res !== pattern.res) selStep = -1;
-  pattern.res = o.res; pattern.notes = new Map(o.notes);
+  if (o.res !== pattern.res || o.bars !== pattern.bars) selStep = -1;
+  pattern.res = o.res; pattern.bars = o.bars; pattern.notes = new Map(o.notes);
 }
 let lastUndoKey = '', lastUndoTime = 0;
 function pushUndo(key) {
@@ -554,6 +575,30 @@ function setResolution(newRes) {
   pushUndo();
   pattern.res = newRes; pattern.notes = moved; selStep = -1;
   afterEdit();
+}
+// Insert a copy of bar b (0-based) straight after it; later bars move along.
+function duplicateBar(b) {
+  if (pattern.bars >= MAX_BARS) return;
+  const res = pattern.res, from = b * res, to = (b + 1) * res;
+  pushUndo();
+  const next = new Map();
+  for (const [step, n] of pattern.notes) next.set(step >= to ? step + res : step, n);
+  for (const [step, n] of pattern.notes) if (step >= from && step < to) next.set(step + res, { ...n });
+  pattern.notes = next; pattern.bars += 1; selStep = -1;
+  afterEdit();
+  flashSave(`Bar ${b + 2} is a copy of bar ${b + 1}.`);
+}
+function removeBar(b) {
+  if (pattern.bars <= 1) return;
+  const res = pattern.res, from = b * res, to = (b + 1) * res;
+  const hasHits = [...pattern.notes.keys()].some(s => s >= from && s < to);
+  if (hasHits && !window.confirm(`Remove bar ${b + 1} and its hits? You can press Undo to get it back.`)) return;
+  pushUndo();
+  const next = new Map();
+  for (const [step, n] of pattern.notes) { if (step < from) next.set(step, n); else if (step >= to) next.set(step - res, n); }
+  pattern.notes = next; pattern.bars -= 1; selStep = -1;
+  afterEdit();
+  flashSave(`Bar ${b + 1} removed.`);
 }
 function fillResOptions(sel, ts, value) {
   sel.textContent = '';
@@ -792,6 +837,8 @@ el.nameIn.addEventListener('input', () => { if (!pattern) return; pattern.title 
 
 el.grid.addEventListener('click', e => {
   if (!editing) return;
+  const act = e.target.closest('[data-bar-act]');
+  if (act) { const b = +act.dataset.bar; if (act.dataset.barAct === 'dup') duplicateBar(b); else removeBar(b); return; }
   const c = e.target.closest('[data-step]'); if (c) onSlotTap(+c.dataset.step);
 });
 el.grid.addEventListener('keydown', e => {
